@@ -1,0 +1,152 @@
+.launch-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100svh;
+  color: #fff;
+  background: #eee;
+}
+
+.launch-page::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -24px;
+  background: url('/assets/launch-brando-mobile.png') center / cover no-repeat;
+}
+
+@media (min-width: 701px) {
+  .launch-page::before {
+    background-image: url('/assets/launch-brando-low.png');
+    background-position: center bottom;
+    transform: scale(1.1);
+    transform-origin: center bottom;
+  }
+}
+
+.launch-panel {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100svh;
+  padding: clamp(24px, 5vw, 76px);
+  padding-top: 16px;
+}
+
+.launch-brand {
+  width: clamp(58px, 5.6vw, 72px);
+  justify-self: center;
+}
+.launch-wordmark {
+  position: relative;
+  display: block;
+  aspect-ratio: 3.9;
+}
+
+.launch-wordmark img { filter: invert(1); }
+
+.launch-content {
+  align-self: center;
+  transform: translateY(-12vh);
+  width: min(100%, 23rem);
+  margin-inline: auto;
+  padding-block: clamp(48px, 8vw, 108px);
+  text-align: center;
+}
+
+.launch-content h1 {
+  font-size: clamp(1.8rem, 3.5vw, 3rem);
+  line-height: 1.18;
+}
+
+.launch-description {
+  margin-block: 18px 18px;
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.launch-form label {
+  display: block;
+  margin-block-end: 8px;
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+.launch-fields {
+  display: flex;
+  border: 1px solid #fff;
+}
+
+.launch-fields:focus-within {
+  box-shadow: inset 0 0 0 1px #fff;
+}
+
+.launch-fields input, .launch-fields button {
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.launch-fields input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.launch-fields input::placeholder { color: rgb(255 255 255 / 80%); }
+.launch-fields input:focus-visible { outline: none; }
+
+.launch-fields button {
+  order: -1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  align-self: center;
+  min-height: 34px;
+  width: 34px;
+  margin: 4px;
+  padding: 0;
+  background: #fff;
+  color: #111;
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: background-color 180ms ease;
+}
+
+.launch-fields button:hover:not(:disabled) { background: #ddd; }
+.launch-fields button:disabled { opacity: .7; cursor: default; }
+
+.launch-message {
+  margin-block-start: 12px;
+  color: #fff;
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
+.launch-message[data-state="error"],
+.launch-message[data-state="success"] { color: #fff; }
+
+@media (min-width: 701px) {
+  .launch-content {
+    width: min(100%, 20rem);
+    transform: translateY(-18vh);
+  }
+
+  .launch-content h1 { font-size: clamp(1.7rem, 3vw, 2.5rem); }
+  .launch-description { font-size: 0.85rem; }
+}
+
+@media (max-width: 700px) {
+  .launch-content { padding-block: 36px; }
+  .launch-description {
+    margin-block: 12px;
+    font-size: clamp(0.6rem, 3.4vw, 0.9rem);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch-fields button { transition: none; }
+}

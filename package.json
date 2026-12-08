@@ -1,0 +1,25 @@
+{
+  "name": "lord-storefront",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "start": "node --env-file-if-exists=.env server/start.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "lucide-react": "^1.89.0",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
+    "react-router-dom": "^7.9.0",
+    "ux-araby": "^1.0.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8"
+  }
+}

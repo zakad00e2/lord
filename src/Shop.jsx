@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
+import { categories, findProduct, photo, productPath, products, sizes } from './catalog.js';
+import { useStore } from './store.jsx';
+import { EmptyState, PageHeading, ProductCard } from './ui.jsx';
+
+function resultCount(count, type) {
+  const forms = type === 'products'
+    ? { zero: 'لا توجد قطع', one: 'قطعة واحدة', two: 'قطعتان', few: `${count} قطع`, many: `${count} قطعة`, other: `${count} قطعة` }
+    : { zero: 'لا توجد نتائج', one: 'نتيجة واحدة', two: 'نتيجتان', few: `${count} نتائج`, many: `${count} نتيجة`, other: `${count} نتيجة` };
+  return forms[new Intl.PluralRules('ar').select(count)];
+}
+
+export function Shop() {
+  const { category } = useParams();
+  const { copy } = useStore();
+  const [params, setParams] = useSearchParams();
+  const sort = params.get('sort') ?? 'featured';
+  const collection = Object.hasOwn(categories, category) ? categories[category] : null;
+  if (category && !collection) return <NotFound />;
+
+  const visible = products.filter((product) => !category || product.category === category);
+  if (sort === 'price-low') visible.sort((a, b) => a.price - b.price);
+  if (sort === 'price-high') visible.sort((a, b) => b.price - a.price);
+  const title = collection ? copy(...collection.name) : copy('Shop all', 'جميع المنتجات');
+
+  return (
+    <main id="main-content" className="page-shell catalog-page">
+      <PageHeading title={title} description={collection ? copy(...collection.description) :
+        copy('Hoodies and sweatshirts from LORD.', 'هوديز وسويت شيرت من لورد.')} />
+      <div className="catalog-toolbar">
+        <nav className="collection-nav" aria-label={copy('Collections', 'الأقسام')}>
+          <NavLink end to="/shop">{copy('All', 'الكل')}</NavLink>
+          {Object.entries(categories).map(([slug, { name }]) => <NavLink key={slug} to={'/shop/' + slug}>{copy(...name)}</NavLink>)}
+        </nav>
+        <label className="sort-label">
+          <span>{copy('Sort by', 'الترتيب')}</span>
+          <select value={sort} onChange={(event) => {
+            const value = event.target.value;
+            setParams(value === 'featured' ? {} : { sort: value }, { replace: true });
+          }}>
+            <option value="featured">{copy('Featured', 'المختارات')}</option>
+            <option value="price-low">{copy('Price: low to high', 'السعر من الأقل للأعلى')}</option>
+            <option value="price-high">{copy('Price: high to low', 'السعر من الأعلى للأقل')}</option>
+          </select>
+        </label>
+      </div>
+      <p className="result-count" role="status">{resultCount(visible.length, 'products')}</p>
+      <div className="catalog-grid">
+        {visible.map((product) => <ProductCard key={product.slug} product={product} />)}
+      </div>
+    </main>
+  );
+}
+
+export function Search() {
+  const { copy } = useStore();
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const matches = products.filter((product) => {
+    const category = categories[product.category].name;
+    const searchText = [...product.name, ...product.color, ...category].join(' ').toLowerCase();
+    return words.every((word) => searchText.includes(word));
+  });
+
+  return (
+    <main id="main-content" className="page-shell catalog-page">
+      <PageHeading title={copy('Search', 'بحث')} />
+      <form role="search" className="search-form" onSubmit={(event) => event.preventDefault()}>
+        <input type="search" name="q" autoComplete="off" maxLength={100}
+          aria-label={copy('Search the collection', 'ابحث في التشكيلة')}
+          placeholder={copy('Try “black hoodie”', 'جرّب «هودي أسود»')}
+          value={query} onChange={(event) => setParams(event.target.value ? { q: event.target.value } : {}, { replace: true })} />
+      </form>
+      <p className="result-count" role="status">
+        {words.length ? resultCount(matches.length, 'results') : copy('Explore all pieces', 'استكشف جميع القطع')}
+      </p>
+      {matches.length ? (
+        <div className="catalog-grid">{matches.map((product) => <ProductCard key={product.slug} product={product} />)}</div>
+      ) : (
+        <EmptyState title={copy('No pieces found', 'لم نجد قطعًا مطابقة')} description={copy('Try a different color or style.', 'جرّب لونًا أو نوعًا آخر.')}>
+          <button className="action secondary" type="button" onClick={() => setParams({})}>{copy('Clear search', 'مسح البحث')}</button>
+        </EmptyState>
+      )}
+    </main>
+  );
+}
+
+export function Product() {
+  const product = findProduct(useParams().slug);
+  return product ? <ProductDetails key={product.slug} product={product} /> : <NotFound />;
+}
+
+function ProductDetails({ product }) {
+  const { copy, money, addItem } = useStore();
+  const [size, setSize] = useState('');
+  const [status, setStatus] = useState('');
+  const name = copy(...product.name);
+  const collection = categories[product.category];
+  const variants = products.filter((item) => item.category === product.category);
+  const siblings = variants.filter((item) => item.slug !== product.slug);
+
+  return (
+    <main id="main-content" className="page-shell product-page">
+      <nav className="breadcrumbs" aria-label={copy('Breadcrumbs', 'مسار الصفحة')}>
+        <Link to="/shop">{copy('Shop', 'المتجر')}</Link>
+        <span aria-hidden="true">/</span>
+        <Link to={'/shop/' + product.category}>{copy(...collection.name)}</Link>
+      </nav>
+      <div className="product-layout">
+        <div className="detail-media"><img src={photo(product.image)} alt={name} fetchPriority="high" /></div>
+        <div className="detail-content">
+          <h1>{name}</h1>
+          <p className="detail-price"><bdi>{money(product.price)}</bdi></p>
+          <p className="detail-description">{copy(...collection.description)}</p>
+          <div className="variant-block">
+            <p>{copy('Color', 'اللون')} <strong>{copy(...product.color)}</strong></p>
+            <div className="swatches">
+              {variants.map((item) => (
+                <Link key={item.slug} to={productPath(item)} className="swatch" aria-current={item === product ? 'page' : undefined}
+                  style={{ '--swatch': item.swatch }} aria-label={copy(...item.color)} title={copy(...item.color)} />
+              ))}
+            </div>
+          </div>
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            if (!size) {
+              setStatus('size');
+              event.currentTarget.querySelector('input').focus();
+              return;
+            }
+            addItem(product.slug, size);
+            setStatus('added');
+          }}>
+            <fieldset className="variant-block">
+              <legend>{copy('Size', 'المقاس')}</legend>
+              <div className="size-options">
+                {sizes.map((option) => (
+                  <label key={option}>
+                    <input type="radio" name="size" value={option} checked={option === size} onChange={() => {
+                      setSize(option);
+                      setStatus('');
+                    }} />
+                    <span>{option}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <Link className="text-link size-guide-link" to="/support/size-guide">{copy('Size guide', 'دليل المقاسات')}</Link>
+            <button className="action full" type="submit">{copy('Add to bag', 'أضف إلى السلة')}</button>
+            <p className="form-status" role="status">
+              {status === 'size' && copy('Choose a size to continue.', 'اختر المقاس للمتابعة.')}
+              {status === 'added' && <>{copy('Added to your bag.', 'أضفنا القطعة إلى سلتك.')} <Link className="text-link" to="/cart">{copy('View bag', 'عرض السلة')}</Link></>}
+            </p>
+          </form>
+          <div className="detail-notes">
+            <Link to="/support/shipping">{copy('Shipping & delivery', 'الشحن والتوصيل')} <span aria-hidden="true">↗</span></Link>
+            <Link to="/support/returns">{copy('Returns & exchanges', 'الاسترجاع والاستبدال')} <span aria-hidden="true">↗</span></Link>
+          </div>
+        </div>
+      </div>
+      <section className="related-products">
+        <h2>{copy('More from this collection', 'المزيد من التشكيلة')}</h2>
+        <div className="catalog-grid">{siblings.map((item) => <ProductCard key={item.slug} product={item} />)}</div>
+      </section>
+    </main>
+  );
+}
+
+export function NotFound() {
+  const { copy } = useStore();
+  return (
+    <main id="main-content" className="page-shell">
+      <PageHeading title={copy('Page not found', 'الصفحة غير موجودة')} />
+      <EmptyState title={copy('Explore the LORD collection', 'استكشف تشكيلة لورد')}>
+        <Link to="/shop" className="action">{copy('Back to shop', 'العودة للمتجر')}</Link>
+      </EmptyState>
+    </main>
+  );
+}
