@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { SuccessRipple } from './SuccessRipple.jsx';
 import { TextReveal } from './TextReveal.jsx';
 import { Wordmark } from './Wordmark.jsx';
 
@@ -55,9 +56,9 @@ export function ComingSoon() {
           <h1 id="launch-title">
             <TextReveal text="موعدنا قرّب" delay={0} stagger={0.12} slowdown={1.5} />
           </h1>
+          <p className="launch-description">دخل بريدك الإلكتروني لنخبرك اول م يفتح متجر لورد</p>
           <div className="launch-signup" data-state={status}>
             <div className="launch-signup-controls" inert={succeeded}>
-              <p className="launch-description">دخل بريدك الإلكتروني لنخبرك اول م يفتح متجر لورد</p>
               <form className="launch-form" onSubmit={subscribe}>
                 <div className="launch-fields">
                   <input id="launch-email" name="email" type="email" autoComplete="email" maxLength={254}
@@ -73,9 +74,14 @@ export function ComingSoon() {
                 {message || 'سنستخدم بريدك لإبلاغك بالافتتاح بس.'}
               </p>
             </div>
-            <p className="launch-confirmation" role="status">
-              {succeeded && 'تم التسجيل! بنخبرك أول ما يفتح متجر لورد.'}
-            </p>
+            <div className="launch-confirmation">
+              <div className="launch-confirmation-icon">
+                {succeeded && <SuccessRipple />}
+              </div>
+              <p className="launch-confirmation-message" role="status">
+                {succeeded && 'تم التسجيل! بنخبرك أول ما يفتح متجر لورد.'}
+              </p>
+            </div>
           </div>
         </div>
       </div>

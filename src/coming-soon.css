@@ -69,13 +69,51 @@
 }
 
 .launch-confirmation {
+  display: grid;
   align-self: center;
+  justify-items: center;
+  gap: 8px;
   font-size: .95rem;
   line-height: 1.55;
+  pointer-events: none;
+}
+
+.launch-confirmation-icon {
+  width: 52px;
+  height: 52px;
+}
+
+.launch-success-ripple {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.launch-success-wave {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #31b97533;
+  border-radius: 50%;
+  background: radial-gradient(circle, #31b97566 0%, #16834b44 55%, #07533500 100%);
+}
+
+.launch-success-badge {
+  position: relative;
+  z-index: 1;
+}
+
+.launch-confirmation-message {
+  position: relative;
+  min-block-size: 1lh;
   opacity: 0;
 }
 
-.launch-signup[data-state="success"] .launch-confirmation { opacity: 1; }
+.launch-signup[data-state="success"] .launch-confirmation-message {
+  opacity: 1;
+}
 
 .launch-description {
   margin-block: 18px 18px;
@@ -157,22 +195,25 @@
 @media (prefers-reduced-motion: no-preference) {
   .launch-signup {
     --launch-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --launch-form-exit: 165ms;
   }
 
   .launch-signup-controls {
-    transition: opacity 165ms var(--launch-ease-out),
-      transform 165ms var(--launch-ease-out), visibility 0s 165ms;
+    transition: opacity var(--launch-form-exit) var(--launch-ease-out),
+      transform var(--launch-form-exit) var(--launch-ease-out), visibility 0s var(--launch-form-exit);
   }
 
   .launch-signup[data-state="success"] .launch-signup-controls { transform: translateY(-4px); }
 
-  .launch-confirmation {
-    transform: translateY(5px);
-    transition: opacity 210ms var(--launch-ease-out) 75ms,
-      transform 210ms var(--launch-ease-out) 75ms;
+  .launch-confirmation-message {
+    transform: translateY(4px);
   }
 
-  .launch-signup[data-state="success"] .launch-confirmation { transform: translateY(0); }
+  .launch-signup[data-state="success"] .launch-confirmation-message {
+    transform: none;
+    transition: opacity 210ms var(--launch-ease-out) 1.2s,
+      transform 210ms var(--launch-ease-out) 1.2s;
+  }
 
   .launch-description,
   .launch-form,
