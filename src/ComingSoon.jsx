@@ -79,7 +79,7 @@ export function ComingSoon() {
                 {succeeded && <SuccessRipple />}
               </div>
               <p className="launch-confirmation-message" role="status">
-                {succeeded && 'تم التسجيل! بنخبرك أول ما يفتح متجر لورد.'}
+                {succeeded && 'تم التسجيل! بنخبرك أول م نطلق المتجر .'}
               </p>
             </div>
           </div>
