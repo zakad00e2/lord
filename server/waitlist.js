@@ -34,7 +34,7 @@ export function openWaitlist(path) {
   };
 }
 
-export function createLaunchRouter(waitlist, storeOpen) {
+export function createLaunchRouter(waitlist, storeOpen, saveToSheet) {
   const router = Router();
   router.use((_request, response, next) => {
     response.set('Cache-Control', 'no-store');
@@ -44,7 +44,7 @@ export function createLaunchRouter(waitlist, storeOpen) {
   router.post('/launch-waitlist',
     rateLimit({ windowMs: 10 * 60_000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false }),
     json({ limit: '2kb' }),
-    (request, response) => {
+    async (request, response) => {
       if (storeOpen) return response.status(409).json({ open: true });
 
       const email = typeof request.body?.email === 'string' ? request.body.email.trim().toLowerCase() : '';
@@ -52,7 +52,16 @@ export function createLaunchRouter(waitlist, storeOpen) {
         return response.status(400).json({ error: 'invalid_email' });
       }
 
-      waitlist.add(email);
+      if (saveToSheet) {
+        try {
+          const result = await saveToSheet(email);
+          if (result?.error === 'duplicate_email') return response.status(422).json({ error: 'duplicate_email' });
+        } catch {
+          return response.status(503).json({ error: 'signup_unavailable' });
+        }
+      }
+      const result = waitlist.add(email);
+      if (!saveToSheet && result.changes === 0) return response.status(422).json({ error: 'duplicate_email' });
       return response.json({ ok: true });
     },
   );

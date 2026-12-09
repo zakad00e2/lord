@@ -31,7 +31,7 @@ test('the closed store accepts valid addresses once and retains them after a res
   assert.deepEqual(await (await api.status()).json(), { open: false });
   assert.equal((await api.signUp('invalid')).status, 400);
   assert.equal((await api.signUp('  Visitor@example.com  ')).status, 200);
-  assert.equal((await api.signUp('visitor@example.com')).status, 200);
+  assert.equal((await api.signUp('visitor@example.com')).status, 422);
   waitlist.close();
 
   const reopened = openWaitlist(path);
@@ -68,4 +68,15 @@ test('the launch worker skips accepted messages and retries failed messages with
   assert.equal(requests.length, 3);
   assert.deepEqual(requests[2], requests[0]);
   assert.equal(waitlist.pending(startedAt + 60_000).length, 0);
+});
+
+test('signup reports failure when the sheet rejects a registration', async (t) => {
+  const waitlist = openWaitlist(':memory:');
+  t.after(() => waitlist.close());
+  const server = express().use('/api', createLaunchRouter(waitlist, false, async () => { throw new Error('unavailable'); })).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/launch-waitlist`, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:'visitor@example.com'})});
+  assert.equal(response.status, 503);
+  assert.equal(waitlist.pending().length, 0);
 });

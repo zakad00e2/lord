@@ -5,13 +5,31 @@ import express from 'express';
 import { createLaunchRouter, openWaitlist, sendLaunchNotices } from './waitlist.js';
 
 export function createLaunchApp(env) {
+  if (Boolean(env.WAITLIST_SHEET_URL) !== Boolean(env.WAITLIST_SHEET_SECRET)) {
+    throw new Error('Set both WAITLIST_SHEET_URL and WAITLIST_SHEET_SECRET.');
+  }
   const storeOpen = env.STORE_OPEN === 'true';
   const defaultDatabase = fileURLToPath(new URL('../.data/launch.sqlite', import.meta.url));
   const waitlist = openWaitlist(env.STORE_DB_PATH || defaultDatabase);
   const app = express();
   app.disable('x-powered-by');
   if (env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(env.TRUST_PROXY_HOPS));
-  app.use('/api', createLaunchRouter(waitlist, storeOpen));
+  const saveToSheet = env.WAITLIST_SHEET_URL && env.WAITLIST_SHEET_SECRET
+    ? async (email) => {
+      const response = await fetch(env.WAITLIST_SHEET_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, secret: env.WAITLIST_SHEET_SECRET }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error('Sheet signup failed');
+      const result = await response.json();
+      if (result.error === 'duplicate_email') return result;
+      if (result.ok !== true) throw new Error('Sheet signup failed');
+      return result;
+    }
+    : undefined;
+  app.use('/api', createLaunchRouter(waitlist, storeOpen, saveToSheet));
   app.use('/api', (_request, response) => response.status(404).json({ error: 'not_found' }));
   return { app, waitlist, storeOpen };
 }

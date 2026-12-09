@@ -58,32 +58,29 @@
   line-height: 1.18;
 }
 
+.launch-signup { display: grid; }
+
+.launch-signup-controls,
+.launch-confirmation { grid-area: 1 / 1; }
+
+.launch-signup[data-state="success"] .launch-signup-controls {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.launch-confirmation {
+  align-self: center;
+  font-size: .95rem;
+  line-height: 1.55;
+  opacity: 0;
+}
+
+.launch-signup[data-state="success"] .launch-confirmation { opacity: 1; }
+
 .launch-description {
   margin-block: 18px 18px;
   font-size: 0.9rem;
   line-height: 1.65;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .launch-content h1,
-  .launch-description,
-  .launch-message {
-    animation: launch-text-enter 650ms cubic-bezier(0.23, 1, 0.32, 1) both;
-  }
-
-  .launch-description { animation-delay: 80ms; }
-  .launch-message { animation-delay: 160ms; }
-}
-
-@keyframes launch-text-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .launch-form label {
@@ -140,6 +137,14 @@
 .launch-fields button:hover:not(:disabled) { background: #ddd; }
 .launch-fields button:disabled { opacity: .7; cursor: default; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .launch-loader { animation: launch-loader-spin 800ms linear infinite; }
+}
+
+@keyframes launch-loader-spin {
+  to { transform: rotate(360deg); }
+}
+
 .launch-message {
   margin-block-start: 12px;
   color: #fff;
@@ -147,8 +152,44 @@
   line-height: 1.55;
 }
 
-.launch-message[data-state="error"],
-.launch-message[data-state="success"] { color: #fff; }
+.launch-message[data-state="error"] { color: #ff9999; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .launch-signup {
+    --launch-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .launch-signup-controls {
+    transition: opacity 165ms var(--launch-ease-out),
+      transform 165ms var(--launch-ease-out), visibility 0s 165ms;
+  }
+
+  .launch-signup[data-state="success"] .launch-signup-controls { transform: translateY(-4px); }
+
+  .launch-confirmation {
+    transform: translateY(5px);
+    transition: opacity 210ms var(--launch-ease-out) 75ms,
+      transform 210ms var(--launch-ease-out) 75ms;
+  }
+
+  .launch-signup[data-state="success"] .launch-confirmation { transform: translateY(0); }
+
+  .launch-description,
+  .launch-form,
+  .launch-message[data-state="idle"] {
+    animation: launch-signup-enter 400ms var(--launch-ease-out) 70ms backwards;
+  }
+
+  .launch-form { animation-delay: 125ms; }
+  .launch-message[data-state="idle"] { animation-delay: 180ms; }
+}
+
+@keyframes launch-signup-enter {
+  from {
+    opacity: 0.15;
+    transform: translateY(8px);
+  }
+}
 
 @media (min-width: 701px) {
   .launch-content {
