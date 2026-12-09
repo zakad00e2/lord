@@ -56,7 +56,7 @@ export function ComingSoon() {
           <h1 id="launch-title">
             <TextReveal text="موعدنا قرّب" delay={0} stagger={0.12} slowdown={1.5} />
           </h1>
-          <p className="launch-description">دخل بريدك الإلكتروني لنخبرك اول م يفتح متجر لورد</p>
+          <p className="launch-description">سجّل بريدك الإلكتروني لنخبرك اول م نطلق متجر لورد</p>
           <div className="launch-signup" data-state={status}>
             <div className="launch-signup-controls" inert={succeeded}>
               <form className="launch-form" onSubmit={subscribe}>
