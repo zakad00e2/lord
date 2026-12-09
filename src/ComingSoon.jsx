@@ -71,7 +71,7 @@ export function ComingSoon() {
                 </div>
               </form>
               <p className="launch-message" data-state={status} role="status">
-                {message || 'هنستخدم بريدك لإبلاغك بالإطلاق بس.'}
+                {message || 'هنستخدم بريدك لإبلاغك بموعد الإطلاق بس.'}
               </p>
             </div>
             <div className="launch-confirmation">
