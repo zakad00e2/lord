@@ -12,12 +12,12 @@
   position: absolute;
   z-index: -1;
   inset: -24px;
-  background: url('/assets/launch-brando-mobile.png') center / cover no-repeat;
+  background: url('/assets/launch-brando-mobile.webp') center / cover no-repeat;
 }
 
 @media (min-width: 701px) {
   .launch-page::before {
-    background-image: url('/assets/launch-brando-low.png');
+    background-image: url('/assets/launch-brando-low.webp');
     background-position: center bottom;
     transform: scale(1.1);
     transform-origin: center bottom;
@@ -62,6 +62,28 @@
   margin-block: 18px 18px;
   font-size: 0.9rem;
   line-height: 1.65;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .launch-content h1,
+  .launch-description,
+  .launch-message {
+    animation: launch-text-enter 650ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+
+  .launch-description { animation-delay: 80ms; }
+  .launch-message { animation-delay: 160ms; }
+}
+
+@keyframes launch-text-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .launch-form label {
