@@ -53,7 +53,7 @@ function createSender(env) {
         from: LAUNCH_FROM,
         to: [email],
         subject: 'افتتح متجر لورد',
-        text: `متجر لورد مفتوح الآن. تصفّح التشكيلة من هنا:\n${storeUrl.href}\n\nوصلك هذا البريد لأنك طلبت إشعار الافتتاح.`,
+        text: `متجر لورد مفتوح الآن. تصفّح التشكيلة من هنا:\n${storeUrl.href}\n\nوصلك هذا البريد لأنك طلبت إشعار الإطلاق.`,
       }),
       signal: AbortSignal.timeout(10_000),
     });

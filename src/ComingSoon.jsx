@@ -63,7 +63,7 @@ export function ComingSoon() {
                 <div className="launch-fields">
                   <input id="launch-email" name="email" type="email" autoComplete="email" maxLength={254}
                     dir="ltr" aria-label="البريد الإلكتروني" placeholder="name@example.com" disabled={disabled} required />
-                  <button type="submit" disabled={disabled} aria-label={status === 'sending' ? 'جارٍ التسجيل' : 'أخبرني عند الافتتاح'}>
+                  <button type="submit" disabled={disabled} aria-label={status === 'sending' ? 'جارٍ التسجيل' : 'أخبرني عند الإطلاق'}>
                     {status === 'sending'
                       ? <LoaderCircle className="launch-loader" size={18} strokeWidth={1.5} aria-hidden="true" />
                       : <ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />}
@@ -71,7 +71,7 @@ export function ComingSoon() {
                 </div>
               </form>
               <p className="launch-message" data-state={status} role="status">
-                {message || 'سنستخدم بريدك لإبلاغك بالافتتاح بس.'}
+                {message || 'سنستخدم بريدك لإبلاغك بالإطلاق بس.'}
               </p>
             </div>
             <div className="launch-confirmation">
