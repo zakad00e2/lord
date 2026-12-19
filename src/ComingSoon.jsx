@@ -56,14 +56,14 @@ export function ComingSoon() {
           <h1 id="launch-title">
             <TextReveal text="موعدنا قرّب" delay={0} stagger={0.12} slowdown={1.5} />
           </h1>
-          <p className="launch-description">دخل بريدك الإلكتروني لنخبرك اول م يفتح متجر لورد</p>
+          <p className="launch-description">سجّل بريدك الإلكتروني لنخبرك لحظة إطلاق متجر لورد</p>
           <div className="launch-signup" data-state={status}>
             <div className="launch-signup-controls" inert={succeeded}>
               <form className="launch-form" onSubmit={subscribe}>
                 <div className="launch-fields">
                   <input id="launch-email" name="email" type="email" autoComplete="email" maxLength={254}
                     dir="ltr" aria-label="البريد الإلكتروني" placeholder="name@example.com" disabled={disabled} required />
-                  <button type="submit" disabled={disabled} aria-label={status === 'sending' ? 'جارٍ التسجيل' : 'أخبرني عند الافتتاح'}>
+                  <button type="submit" disabled={disabled} aria-label={status === 'sending' ? 'جارٍ التسجيل' : 'أخبرني عند الإطلاق'}>
                     {status === 'sending'
                       ? <LoaderCircle className="launch-loader" size={18} strokeWidth={1.5} aria-hidden="true" />
                       : <ArrowRight size={18} strokeWidth={1.5} aria-hidden="true" />}
@@ -71,7 +71,7 @@ export function ComingSoon() {
                 </div>
               </form>
               <p className="launch-message" data-state={status} role="status">
-                {message || 'سنستخدم بريدك لإبلاغك بالافتتاح بس.'}
+                {message || 'هنستخدم بريدك لإبلاغك بموعد الإطلاق بس.'}
               </p>
             </div>
             <div className="launch-confirmation">
@@ -79,7 +79,7 @@ export function ComingSoon() {
                 {succeeded && <SuccessRipple />}
               </div>
               <p className="launch-confirmation-message" role="status">
-                {succeeded && 'تم التسجيل! بنخبرك أول ما يفتح متجر لورد.'}
+                {succeeded && 'تم التسجيل! بنخبرك أول م نطلق المتجر .'}
               </p>
             </div>
           </div>
