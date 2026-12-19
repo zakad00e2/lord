@@ -1,8 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
-import { photo } from './catalog.js';
+import { deliveryInformation, photo } from './catalog.js';
 import { NotFound } from './Shop.jsx';
 import { useStore } from './store.jsx';
-import { PageHeading } from './ui.jsx';
+import { PageHeading, PolicyContent } from './ui.jsx';
 
 const stories = {
   story: {
@@ -63,14 +63,11 @@ const support = {
   },
   shipping: {
     label: 'linkShipping',
-    content: [
-      ['Shipping is free in this storefront preview.', 'الشحن مجاني في معاينة المتجر.'],
-      ['Delivery regions and estimated times will be published when shipping is configured.', 'ستُنشر مناطق التوصيل والمدد المتوقعة عند إعداد خدمة الشحن.'],
-    ],
+    content: deliveryInformation.shipping,
   },
   returns: {
     label: 'linkReturns',
-    content: [['Return windows, eligibility and exchange instructions will be published when the store launches.', 'ستُنشر مهلة الاسترجاع وشروطه وطريقة الاستبدال عند إطلاق المتجر.']],
+    content: deliveryInformation.returns,
   },
   'size-guide': {
     label: 'linkSizeGuide',
@@ -113,7 +110,7 @@ export function InfoPage({ isLegal = false }) {
             <Link key={slug} to={prefix + slug} aria-current={slug === section ? 'page' : undefined}>{t(label)}</Link>
           ))}
         </nav>
-        <article>{page.content.map((paragraph) => <p key={paragraph[0]}>{copy(...paragraph)}</p>)}</article>
+        <article><PolicyContent items={page.content} isReturns={!isLegal && section === 'returns'} /></article>
       </div>
     </main>
   );

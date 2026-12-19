@@ -1,13 +1,30 @@
 const hoodie = { category: 'hoodies', price: 109 };
-const sweatshirt = { category: 'sweatshirts', price: 89 };
+const sweatshirt = { category: 'sweatshirts', price: 89, collection: 'embroidered' };
+
+export const deliveryInformation = {
+  shipping: [
+    ['At LORD, we prepare and deliver your order with care. Delivery fees vary and are confirmed with your order. Delivery takes no more than two days from the order date.', 'نحرص في LORD على تجهيز طلبك وتوصيله بعناية. تختلف رسوم التوصيل، ويتم توضيحها عند تأكيد الطلب. مدة التوصيل المتوقعة يومان كحد أقصى من موعد الطلب.'],
+  ],
+  returns: [
+    ['Request a return or exchange within 3 days of delivery, subject to the following:', 'يمكنك طلب الاسترجاع أو الاستبدال خلال 3 أيام من تاريخ الاستلام، بالشروط التالية:'],
+    ['The item must be unused, unwashed, and in its original condition with its tags.', 'أن يكون المنتج بحالته الأصلية، غير مستخدم أو مغسول، مع البطاقات المرفقة.'],
+    ['Exchanges depend on size and color availability.', 'الاستبدال حسب توفر المقاس أو اللون.'],
+    ['The store covers delivery for defective or incorrect items.', 'يتحمل المتجر التوصيل إذا كان المنتج معيبًا أو مختلفًا عن الطلب.'],
+    ['The customer covers delivery for other reasons, including an unsuitable size.', 'يتحمل العميل التوصيل للأسباب الأخرى، مثل عدم مناسبة المقاس.'],
+    ['Contact us with your order number, the issue, and a product photo if needed.', 'للطلب، تواصل معنا برقم الطلب وتفاصيل المشكلة وصورة للمنتج عند الحاجة.'],
+  ],
+};
 
 export const products = [
-  { ...hoodie, slug: 'black-hoodie', image: 6, name: ['LORD Black Hoodie', 'هودي لورد أسود'], color: ['Black', 'أسود'], swatch: '#212121' },
-  { ...hoodie, slug: 'grey-hoodie', image: 7, name: ['LORD Grey Hoodie', 'هودي لورد رمادي'], color: ['Grey', 'رمادي'], swatch: '#999797' },
-  { ...hoodie, slug: 'cream-hoodie', image: 8, name: ['LORD Cream Hoodie', 'هودي لورد كريمي'], color: ['Cream', 'كريمي'], swatch: '#ded7c8' },
-  { ...hoodie, slug: 'dark-hoodie', image: 9, name: ['LORD Dark Hoodie', 'هودي لورد داكن'], color: ['Charcoal', 'فحمي'], swatch: '#454445' },
-  { ...sweatshirt, slug: 'black-sweatshirt', image: 10, name: ['LORD Black Sweatshirt', 'سويت شيرت لورد أسود'], color: ['Black', 'أسود'], swatch: '#212121' },
-  { ...sweatshirt, slug: 'grey-sweatshirt', image: 11, name: ['LORD Grey Sweatshirt', 'سويت شيرت لورد رمادي'], color: ['Grey', 'رمادي'], swatch: '#999797' },
+  { ...hoodie, collection: 'embroidered', slug: 'black-hoodie', image: 'black-hoodie.png', name: ['LORD Black Hoodie', 'هودي لورد أسود'], color: ['Black', 'أسود'], swatch: '#212121' },
+  { ...hoodie, collection: 'embroidered', slug: 'grey-hoodie', image: 'grey-hoodie.png', name: ['LORD Grey Hoodie', 'هودي لورد رمادي'], color: ['Grey', 'رمادي'], swatch: '#c9c9c9' },
+  { ...hoodie, collection: 'embroidered', slug: 'petrol-hoodie', image: 'petrol-hoodie.png', name: ['LORD Petrol Hoodie', 'هودي لورد بترولي'], color: ['Petrol', 'بترولي'], swatch: '#12605d' },
+  { ...sweatshirt, slug: 'black-sweatshirt', image: 'black-sweatshirt.png', name: ['LORD Black Sweatshirt', 'سويت شيرت لورد أسود'], color: ['Black', 'أسود'], swatch: '#212121' },
+  { ...sweatshirt, slug: 'grey-sweatshirt', image: 'grey-sweatshirt.png', name: ['LORD Grey Sweatshirt', 'سويت شيرت لورد رمادي'], color: ['Grey', 'رمادي'], swatch: '#c9c9c9' },
+  { ...sweatshirt, slug: 'petrol-sweatshirt', image: 'petrol-sweatshirt.png', name: ['LORD Petrol Sweatshirt', 'سويت شيرت لورد بترولي'], color: ['Petrol', 'بترولي'], swatch: '#12605d' },
+  { ...sweatshirt, collection: 'basics', slug: 'basic-black-sweatshirt', image: 'basic-black-sweatshirt.png', name: ['LORD Basic Black Sweatshirt', 'سويت شيرت لورد سادة أسود'], color: ['Black', 'أسود'], swatch: '#212121' },
+  { ...sweatshirt, collection: 'basics', slug: 'basic-grey-sweatshirt', image: 'basic-grey-sweatshirt.png', name: ['LORD Basic Grey Sweatshirt', 'سويت شيرت لورد سادة رمادي'], color: ['Grey', 'رمادي'], swatch: '#c9c9c9' },
+  { ...sweatshirt, collection: 'basics', slug: 'basic-petrol-sweatshirt', image: 'basic-petrol-sweatshirt.png', name: ['LORD Basic Petrol Sweatshirt', 'سويت شيرت لورد سادة بترولي'], color: ['Petrol', 'بترولي'], swatch: '#12605d' },
 ];
 
 export const categories = {
@@ -16,6 +33,6 @@ export const categories = {
 };
 
 export const sizes = ['S', 'M', 'L', 'XL'];
-export const photo = (number) => '/assets/' + number + '.jpg';
+export const photo = (image) => '/assets/' + (typeof image === 'number' ? image + '.jpg' : image);
 export const productPath = (product) => '/product/' + product.slug;
 export const findProduct = (slug) => products.find((product) => product.slug === slug);

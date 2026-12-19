@@ -4,13 +4,25 @@ import { useStore } from './store.jsx';
 
 export { Wordmark } from './Wordmark.jsx';
 
+export function PolicyContent({ items, isReturns = false }) {
+  const { copy } = useStore();
+  if (!isReturns) return items.map((paragraph) => <p key={paragraph[0]}>{copy(...paragraph)}</p>);
+
+  const [before, after] = items[0][1].split('3 أيام من تاريخ الاستلام');
+  return <>
+    <p>{copy(items[0][0], <>{before}<strong>3 أيام من تاريخ الاستلام</strong>{after}</>)}</p>
+    <ul className="policy-conditions">{items.slice(1, -1).map((item) => <li key={item[0]}>{copy(...item)}</li>)}</ul>
+    <p>{copy(...items[items.length - 1])}</p>
+  </>;
+}
+
 export function ProductCard({ product }) {
   const { copy, money } = useStore();
   const name = copy(...product.name);
   return (
     <Link to={productPath(product)} className="product-card">
       <div className="product-media">
-        <img src={photo(product.image)} alt={name} loading="lazy" />
+        <img src={photo(product.image.replace(/\.png$/, '-card-soft.webp'))} alt={name} loading="lazy" />
       </div>
       <div className="product-info">
         <h3 className="product-name">{name}</h3>

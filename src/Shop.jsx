@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
-import { categories, findProduct, photo, productPath, products, sizes } from './catalog.js';
+import { categories, deliveryInformation, findProduct, photo, productPath, products, sizes } from './catalog.js';
 import { useStore } from './store.jsx';
-import { EmptyState, PageHeading, ProductCard } from './ui.jsx';
+import { EmptyState, PageHeading, PolicyContent, ProductCard } from './ui.jsx';
+
+const featuredCollections = {
+  basics: { name: ['Basics', 'بيزكس'], description: ['Everyday essentials.', 'قطع أساسية لكل يوم.'], includes: (product) => product.collection === 'basics' },
+  embroidered: { name: ['Embroidered', 'مطرز'], description: ['Pieces with embroidered details.', 'قطع بتفاصيل مطرزة.'], includes: (product) => product.collection === 'embroidered' },
+};
 
 function resultCount(count, type) {
   const forms = type === 'products'
@@ -16,10 +21,11 @@ export function Shop() {
   const { copy } = useStore();
   const [params, setParams] = useSearchParams();
   const sort = params.get('sort') ?? 'featured';
-  const collection = Object.hasOwn(categories, category) ? categories[category] : null;
+  const collection = Object.hasOwn(categories, category) ? categories[category] :
+    Object.hasOwn(featuredCollections, category) ? featuredCollections[category] : null;
   if (category && !collection) return <NotFound />;
 
-  const visible = products.filter((product) => !category || product.category === category);
+  const visible = products.filter((product) => !category || (collection.includes ? collection.includes(product) : product.category === category));
   if (sort === 'price-low') visible.sort((a, b) => a.price - b.price);
   if (sort === 'price-high') visible.sort((a, b) => b.price - a.price);
   const title = collection ? copy(...collection.name) : copy('Shop all', 'جميع المنتجات');
@@ -46,9 +52,9 @@ export function Shop() {
         </label>
       </div>
       <p className="result-count" role="status">{resultCount(visible.length, 'products')}</p>
-      <div className="catalog-grid">
+      {visible.length ? <div className="catalog-grid">
         {visible.map((product) => <ProductCard key={product.slug} product={product} />)}
-      </div>
+      </div> : <EmptyState title={copy('No pieces available yet', 'لا توجد قطع متاحة حاليًا')} />}
     </main>
   );
 }
@@ -96,9 +102,10 @@ function ProductDetails({ product }) {
   const { copy, money, addItem } = useStore();
   const [size, setSize] = useState('');
   const [status, setStatus] = useState('');
+  const [openNotes, setOpenNotes] = useState({});
   const name = copy(...product.name);
   const collection = categories[product.category];
-  const variants = products.filter((item) => item.category === product.category);
+  const variants = products.filter((item) => item.category === product.category && item.collection === product.collection);
   const siblings = variants.filter((item) => item.slug !== product.slug);
 
   return (
@@ -113,16 +120,9 @@ function ProductDetails({ product }) {
         <div className="detail-content">
           <h1>{name}</h1>
           <p className="detail-price"><bdi>{money(product.price)}</bdi></p>
-          <p className="detail-description">{copy(...collection.description)}</p>
-          <div className="variant-block">
-            <p>{copy('Color', 'اللون')} <strong>{copy(...product.color)}</strong></p>
-            <div className="swatches">
-              {variants.map((item) => (
-                <Link key={item.slug} to={productPath(item)} className="swatch" aria-current={item === product ? 'page' : undefined}
-                  style={{ '--swatch': item.swatch }} aria-label={copy(...item.color)} title={copy(...item.color)} />
-              ))}
-            </div>
-          </div>
+          <p className="detail-description">{product.category === 'hoodies'
+            ? copy(collection.description[0], <>هودي بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، وما بوبر. يتميّز بتطريز متقن لرسمة الفارس، نُفّذت بـ <strong>75 ألف غرزة</strong> لتظهر تفاصيلها بوضوح ودقّة.</>)
+            : copy(...collection.description)}</p>
           <form onSubmit={(event) => {
             event.preventDefault();
             if (!size) {
@@ -147,7 +147,6 @@ function ProductDetails({ product }) {
                 ))}
               </div>
             </fieldset>
-            <Link className="text-link size-guide-link" to="/support/size-guide">{copy('Size guide', 'دليل المقاسات')}</Link>
             <button className="action full" type="submit">{copy('Add to bag', 'أضف إلى السلة')}</button>
             <p className="form-status" role="status">
               {status === 'size' && copy('Choose a size to continue.', 'اختر المقاس للمتابعة.')}
@@ -155,8 +154,20 @@ function ProductDetails({ product }) {
             </p>
           </form>
           <div className="detail-notes">
-            <Link to="/support/shipping">{copy('Shipping & delivery', 'الشحن والتوصيل')} <span aria-hidden="true">↗</span></Link>
-            <Link to="/support/returns">{copy('Returns & exchanges', 'الاسترجاع والاستبدال')} <span aria-hidden="true">↗</span></Link>
+            {[
+              ['shipping', copy('Shipping & delivery', 'الشحن والتوصيل')],
+              ['returns', copy('Returns & exchanges', 'الاسترجاع والاستبدال')],
+            ].map(([key, label]) => (
+              <div className="detail-note" key={key}>
+                <button type="button" aria-expanded={Boolean(openNotes[key])} aria-controls={`detail-note-${key}`}
+                  onClick={() => setOpenNotes((current) => ({ ...current, [key]: !current[key] }))}>
+                  {label}<span aria-hidden="true">{openNotes[key] ? '−' : '+'}</span>
+                </button>
+                <div id={`detail-note-${key}`} className="detail-note-panel" data-open={Boolean(openNotes[key])} inert={!openNotes[key]}>
+                  <div><div className="detail-note-copy"><PolicyContent items={deliveryInformation[key]} isReturns={key === 'returns'} /></div></div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>

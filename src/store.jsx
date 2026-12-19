@@ -36,7 +36,7 @@ export function StoreProvider({ children }) {
   const [cart, setCart] = useLocalState('lord-cart', [], validCart);
   const t = (key) => originalCopy.ar[key];
   const copy = (english, arabic) => arabic;
-  const money = (price) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price);
+  const money = (price) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'ILS' }).format(price);
 
   function addItem(slug, size) {
     setCart((items) => {

@@ -4,7 +4,7 @@ import { useStore } from './store.jsx';
 import { products } from './catalog.js';
 import { ProductCard } from './ui.jsx';
 
-const featured = products.filter((product) => product.category === 'hoodies');
+const featured = [...products, ...products.slice(0, Math.max(0, 8 - products.length))].slice(0, 8);
 
 export function Home() {
   const { t } = useStore();
@@ -42,33 +42,11 @@ export function Home() {
         </p>
       </section>
 
-      <section className="category-panels reveal-section" aria-label="التصنيفات">
-        <Link to="/shop/hoodies" className="category-panel">
-          <div className="category-panel-media">
-            <img
-              src="/assets/hoodie-category.png"
-              alt="عارض يرتدي هودي زيتوني بتطريز فارس"
-            />
-          </div>
-          <h2 className="category-title">{t("catHoodies")}</h2>
-        </Link>
-
-        <Link to="/shop/sweatshirts" className="category-panel">
-          <div className="category-panel-media">
-            <img
-              src="/assets/sweatshirt-category.png"
-              alt="عارض يرتدي سويت شيرت رمادي مطرز"
-            />
-          </div>
-          <h2 className="category-title">{t("catSweatshirts")}</h2>
-        </Link>
-      </section>
-
       <section id="skims" className="skims-section" aria-label={t('skimsHeading')}>
         <h2 className="skims-heading">{t("skimsHeading")}</h2>
 
         <div className="skims-row reveal-section">
-          {featured.map((product) => <ProductCard key={product.slug} product={product} />)}
+          {featured.map((product, index) => <ProductCard key={`${product.slug}-${index}`} product={product} />)}
         </div>
 
         <div className="skims-intro">
@@ -88,14 +66,13 @@ function CampaignHero() {
   return (
     <section className="hero" aria-label={copy('Campaign', 'الحملة')}>
       <div className="hero-media">
-        <img src="/assets/hero-embroidery-refined.png" alt={copy('Model in a sweatshirt standing in front of two horses', 'عارض يرتدي سويت شيرت أمام حصانين')} fetchPriority="high" />
+        <picture>
+          <source media="(min-width: 761px)" srcSet="/assets/lord-hero-wide.webp" />
+          <img src="/assets/lord-hero-4k.webp" alt={copy('Model wearing an embroidered sweatshirt in a garden', 'عارض يرتدي سويت شيرت مطرزًا في حديقة')} fetchPriority="high" />
+        </picture>
       </div>
       <div className="hero-scrim" aria-hidden="true" />
       <div className="hero-overlay">
-        <h1 className="hero-kicker">
-          <span className="hero-line-wrap"><span className="hero-line hero-line-1">{t('heroLine1')}</span></span>
-          <span className="hero-line-wrap"><span className="hero-line hero-line-2">{t('heroLine2')}</span></span>
-        </h1>
         <div className="hero-cta-wrap"><Link to="/shop" className="cta-link hero-cta">{t('shopNow')}</Link></div>
       </div>
     </section>

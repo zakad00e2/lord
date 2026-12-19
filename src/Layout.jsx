@@ -18,21 +18,17 @@ const megaMenus = {
       ['سويت شيرت', '/shop/sweatshirts'],
     ],
     features: [
-      ['هوديز', '/shop/hoodies', '/assets/1.jpg'],
-      ['سويت شيرت', '/shop/sweatshirts', '/assets/2.jpg'],
+      ['هوديز', '/shop/hoodies', '/assets/grey-hoodie.png'],
+      ['سويت شيرت', '/shop/sweatshirts', '/assets/black-sweatshirt.png'],
     ],
   },
   navBrand: {
     heading: 'البراند',
     links: [
       ['قصتنا', '/about'],
-      ['الحرفية والتطريز', '/about/craftsmanship'],
-      ['الاستدامة', '/about/sustainability'],
-      ['الوظائف', '/about/careers'],
     ],
     features: [
-      ['قصتنا', '/about', '/assets/14.jpg'],
-      ['الحرفية والتطريز', '/about/craftsmanship', '/assets/13.jpg'],
+      ['قصتنا', '/about', '/assets/lord-hero-4k.webp'],
     ],
   },
 };
@@ -43,17 +39,6 @@ const footerGroups = [
     ['linkShipping', '/support/shipping'],
     ['linkReturns', '/support/returns'],
     ['linkSizeGuide', '/support/size-guide'],
-  ]],
-  ['colCompany', [
-    ['linkStory', '/about'],
-    ['linkCraft', '/about/craftsmanship'],
-    ['linkSustainability', '/about/sustainability'],
-    ['linkCareers', '/about/careers'],
-  ]],
-  ['colLegal', [
-    ['privacyPolicy', '/legal/privacy'],
-    ['linkTerms', '/legal/terms'],
-    ['linkCookies', '/legal/cookies'],
   ]],
 ];
 
@@ -122,7 +107,11 @@ function Header() {
           ))}
         </nav>
         <details className="mobile-menu" ref={menu}>
-          <summary>{t('navMenu')}</summary>
+          <summary className="mobile-menu-trigger" aria-label={t('navMenu')}>
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 8h18M3 16h18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+            </svg>
+          </summary>
           <nav className="mobile-menu-panel" aria-label={copy('Primary', 'التنقل الرئيسي')}>
             {primaryItems}
             <details className="mobile-submenu">
@@ -144,8 +133,12 @@ function Header() {
           <Link to="/" aria-label={copy('LORD home', 'لورد، الصفحة الرئيسية')}><Wordmark className="nav-wordmark" /></Link>
         </div>
         <div className="nav-right">
-          <Link to="/cart" className="hover-line nav-cart">
-            {copy('CART', 'السلة')} <bdi>({count})</bdi>
+          <Link to="/cart" className="hover-line nav-cart" aria-label={copy(`Cart, ${count} items`, `السلة، ${count} منتجات`)}>
+            <span className="nav-cart-label">{copy('CART', 'السلة')}</span>
+            <svg className="nav-cart-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M5 8h14l1 12H4L5 8Zm4 0V6a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <bdi className="nav-cart-count">{count}</bdi>
           </Link>
         </div>
         {Object.entries(megaMenus).map(([key, content]) => (
@@ -162,7 +155,7 @@ function Header() {
                 {content.features.map(([label, path, image]) => (
                   <Link key={path} className="mega-feature" to={path} onClick={() => setOpenMenu(null)}>
                     <img src={image} alt="" />
-                    <span>{label} <span aria-hidden="true">↗</span></span>
+                    <span>{label}</span>
                   </Link>
                 ))}
               </div>
@@ -199,9 +192,7 @@ function Footer() {
           </p>
         </div>
         <div className="footer-columns">
-          {footerGroups.slice(0, 2).map(([label, links]) => <FooterGroup key={label} label={label} links={links} />)}
-          <FooterGroup label="colFollow" links={[[null, '/about/social']]} />
-          <FooterGroup label={footerGroups[2][0]} links={footerGroups[2][1]} />
+          {footerGroups.map(([label, links]) => <FooterGroup key={label} label={label} links={links} />)}
         </div>
       </div>
       <div className="footer-bottom">
