@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 import { useStore } from './store.jsx';
-import { products } from './catalog.js';
 import { ProductCard } from './ui.jsx';
 
-const featured = [...products, ...products.slice(0, Math.max(0, 8 - products.length))].slice(0, 8);
 
 export function Home() {
-  const { t } = useStore();
+  const { t, products } = useStore();
+  const featured = products.slice(0, 8);
   const home = useRef(null);
 
   useEffect(() => {

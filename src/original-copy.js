@@ -54,7 +54,7 @@ export const originalCopy = {
           footerLang: 'English (US)'
         },
         ar: {
-          announcement: 'شحن مجاني على جميع الطلبات',
+          announcement: 'اختر منطقتك في السلة لمعرفة رسوم التوصيل',
           navHome: 'الرئيسية',
           navProducts: 'المنتجات',
           navBrand: 'البراند',

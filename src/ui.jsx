@@ -21,7 +21,7 @@ export function ProductCard({ product }) {
   const name = copy(...product.name);
   return (
     <Link to={productPath(product)} className="product-card">
-      <div className="product-media">
+      <div className="product-media" data-category={product.category}>
         <img src={photo(product.image.replace(/\.png$/, '-card-soft.webp'))} alt={name} loading="lazy" />
       </div>
       <div className="product-info">

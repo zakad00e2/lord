@@ -16,6 +16,7 @@ const megaMenus = {
       ['جميع المنتجات', '/shop'],
       ['هوديز', '/shop/hoodies'],
       ['سويت شيرت', '/shop/sweatshirts'],
+      ['بناطيل', '/shop/pants'],
     ],
     features: [
       ['هوديز', '/shop/hoodies', '/assets/grey-hoodie.png'],

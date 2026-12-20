@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { findProduct, sizes } from './catalog.js';
+import { api, money, reconcileCart } from './commerce-client.js';
 import { originalCopy } from './original-copy.js';
 
 const StoreContext = createContext(null);
@@ -25,18 +25,29 @@ function useLocalState(key, fallback, validate) {
   return [value, setValue];
 }
 
-function validCart(cart) {
-  return Array.isArray(cart) && cart.every((item) =>
-    item && findProduct(item.slug) && sizes.includes(item.size) &&
-    Number.isInteger(item.quantity) && item.quantity >= 1 && item.quantity <= 99
-  );
-}
-
 export function StoreProvider({ children }) {
-  const [cart, setCart] = useLocalState('lord-cart', [], validCart);
+  const [cart, setCart] = useLocalState('lord-cart', [], Array.isArray);
+  const [catalog, setCatalog] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [removed, setRemoved] = useState(false);
+  const [regionId, setRegionId] = useState('');
+  const [code, setCode] = useState('');
+
+  useEffect(() => {
+    api('store/catalog').then(data => {
+      const valid = reconcileCart(cart, data.products);
+      setRemoved(valid.length !== cart.length);
+      setCart(valid);
+      setCatalog(data);
+    }).catch(() => setFailed(true));
+  }, []);
+
+  if (!catalog) return <main className="page-shell" role="status">
+    {failed ? <>تعذّر تحميل المتجر. <button className="text-link" onClick={() => location.reload()}>إعادة المحاولة</button></> : 'جارٍ تحميل المتجر…'}
+  </main>;
+  const findProduct = slug => catalog.products.find(p => p.slug === slug);
   const t = (key) => originalCopy.ar[key];
   const copy = (english, arabic) => arabic;
-  const money = (price) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'ILS' }).format(price);
 
   function addItem(slug, size) {
     setCart((items) => {
@@ -59,8 +70,10 @@ export function StoreProvider({ children }) {
   return (
     <StoreContext.Provider value={{
       t, copy, money, cart, count, subtotal, addItem, setQuantity,
-      clearCart: () => setCart([]),
+      ...catalog, findProduct, regionId, setRegionId, code, setCode,
+      clearCart: () => { setCart([]); setCode(''); setRegionId(''); },
     }}>
+      {removed && <div role="alert" className="cart-notice">أزلنا القطع أو المقاسات غير المتاحة من سلتك. <button className="text-link" onClick={() => setRemoved(false)}>إغلاق</button></div>}
       {children}
     </StoreContext.Provider>
   );

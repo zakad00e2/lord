@@ -81,11 +81,11 @@ const support = {
 const legal = {
   privacy: {
     label: 'privacyPolicy',
-    content: [['Cart selections and language preference are stored in this browser. Fields in the demo checkout and account forms stay on the page and are not sent to a server.', 'تُحفظ اختيارات السلة في هذا المتصفح. تبقى بيانات حقول الطلب التجريبي والحساب داخل الصفحة ولا تُرسل إلى خادم.']],
+    content: [['Order details are stored for delivery and transfer review.', 'نحفظ السلة في متصفحك. عند إرسال طلبك، نحفظ بيانات التواصل والتوصيل وتفاصيل الطلب وصورة إشعار التحويل على الخادم لمراجعة الدفع وتجهيز الطلب. لا ننشر الإشعار، ويقتصر الوصول إليه على الإدارة المخوّلة.'] ],
   },
   terms: {
     label: 'linkTerms',
-    content: [['This storefront is a preview. Checkout simulates placing an order and does not accept payment. Store terms will appear here before launch.', 'هذه نسخة معاينة للمتجر. تحاكي صفحة إتمام الطلب تقديمه ولا تقبل الدفع. ستظهر شروط المتجر هنا قبل الإطلاق.']],
+    content: [['Orders require manual transfer verification.', 'تظهر رسوم التوصيل والإجمالي قبل التحويل. يبقى الطلب قيد المراجعة حتى تتحقق إدارة المتجر من وصول المبلغ.'] ],
   },
   cookies: {
     label: 'linkCookies',

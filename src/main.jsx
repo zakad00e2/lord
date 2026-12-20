@@ -18,6 +18,12 @@ async function readLaunchStatus() {
 }
 
 async function showStore() {
+  if (/^\/admin\/?$/.test(location.pathname)) {
+    document.title = 'إدارة المتجر | لورد';
+    const { Admin } = await import('./Admin.jsx');
+    root.render(<Admin />);
+    return;
+  }
   if (await readLaunchStatus()) {
     const { Storefront } = await import('./Storefront.jsx');
     root.render(<Storefront />);

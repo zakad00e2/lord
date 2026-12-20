@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
-import { categories, deliveryInformation, findProduct, photo, productPath, products, sizes } from './catalog.js';
+import { categories, deliveryInformation, photo, productPath } from './catalog.js';
 import { useStore } from './store.jsx';
 import { EmptyState, PageHeading, PolicyContent, ProductCard } from './ui.jsx';
 
@@ -18,7 +18,7 @@ function resultCount(count, type) {
 
 export function Shop() {
   const { category } = useParams();
-  const { copy } = useStore();
+  const { copy, products } = useStore();
   const [params, setParams] = useSearchParams();
   const sort = params.get('sort') ?? 'featured';
   const collection = Object.hasOwn(categories, category) ? categories[category] :
@@ -33,7 +33,7 @@ export function Shop() {
   return (
     <main id="main-content" className="page-shell catalog-page">
       <PageHeading title={title} description={collection ? copy(...collection.description) :
-        copy('Hoodies and sweatshirts from LORD.', 'هوديز وسويت شيرت من لورد.')} />
+        copy('Hoodies, sweatshirts and pants from LORD.', 'هوديز وسويت شيرت وبناطيل من لورد.')} />
       <div className="catalog-toolbar">
         <nav className="collection-nav" aria-label={copy('Collections', 'الأقسام')}>
           <NavLink end to="/shop">{copy('All', 'الكل')}</NavLink>
@@ -60,7 +60,7 @@ export function Shop() {
 }
 
 export function Search() {
-  const { copy } = useStore();
+  const { copy, products } = useStore();
   const [params, setParams] = useSearchParams();
   const query = params.get('q') ?? '';
   const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
@@ -94,12 +94,13 @@ export function Search() {
 }
 
 export function Product() {
+  const { findProduct } = useStore();
   const product = findProduct(useParams().slug);
   return product ? <ProductDetails key={product.slug} product={product} /> : <NotFound />;
 }
 
 function ProductDetails({ product }) {
-  const { copy, money, addItem } = useStore();
+  const { copy, money, addItem, products } = useStore();
   const [size, setSize] = useState('');
   const [status, setStatus] = useState('');
   const [openNotes, setOpenNotes] = useState({});
@@ -116,13 +117,13 @@ function ProductDetails({ product }) {
         <Link to={'/shop/' + product.category}>{copy(...collection.name)}</Link>
       </nav>
       <div className="product-layout">
-        <div className="detail-media"><img src={photo(product.image)} alt={name} fetchPriority="high" /></div>
+        <div className="detail-media" data-category={product.category}><img src={photo(product.image)} alt={name} fetchPriority="high" /></div>
         <div className="detail-content">
           <h1>{name}</h1>
           <p className="detail-price"><bdi>{money(product.price)}</bdi></p>
-          <p className="detail-description">{product.category === 'hoodies'
+          <p className="detail-description">{product.description || (product.category === 'hoodies' && !product.image.startsWith('/')
             ? copy(collection.description[0], <>هودي بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، وما بوبر. يتميّز بتطريز متقن لرسمة الفارس، نُفّذت بـ <strong>75 ألف غرزة</strong> لتظهر تفاصيلها بوضوح ودقّة.</>)
-            : copy(...collection.description)}</p>
+            : copy(...collection.description))}</p>
           <form onSubmit={(event) => {
             event.preventDefault();
             if (!size) {
@@ -136,7 +137,7 @@ function ProductDetails({ product }) {
             <fieldset className="variant-block">
               <legend>{copy('Size', 'المقاس')}</legend>
               <div className="size-options">
-                {sizes.map((option) => (
+                {product.sizes.map((option) => (
                   <label key={option}>
                     <input type="radio" name="size" value={option} checked={option === size} onChange={() => {
                       setSize(option);
@@ -147,7 +148,7 @@ function ProductDetails({ product }) {
                 ))}
               </div>
             </fieldset>
-            <button className="action full" type="submit">{copy('Add to bag', 'أضف إلى السلة')}</button>
+            <button className="action full" type="submit" disabled={!product.sizes.length}>{product.sizes.length ? 'أضف إلى السلة' : 'نفدت المقاسات'}</button>
             <p className="form-status" role="status">
               {status === 'size' && copy('Choose a size to continue.', 'اختر المقاس للمتابعة.')}
               {status === 'added' && <>{copy('Added to your bag.', 'أضفنا القطعة إلى سلتك.')} <Link className="text-link" to="/cart">{copy('View bag', 'عرض السلة')}</Link></>}
@@ -180,7 +181,7 @@ function ProductDetails({ product }) {
 }
 
 export function NotFound() {
-  const { copy } = useStore();
+  const { copy, products } = useStore();
   return (
     <main id="main-content" className="page-shell">
       <PageHeading title={copy('Page not found', 'الصفحة غير موجودة')} />
