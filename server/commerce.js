@@ -6,6 +6,7 @@ import { json, Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { products, sizes, categories } from '../src/catalog.js';
 import { sanitizeImage } from './images.js';
+import { registerOrders } from './orders.js';
 
 const hash = value => createHash('sha256').update(value).digest();
 const validId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,79}$/.test(id);
@@ -137,9 +138,10 @@ export function createCommerce(env) {
     res.json(settings);
   });
   router.put('/admin/discounts/:code', json(), (req, res) => {
+    if (!/^[a-zA-Z0-9_-]{1,32}$/.test(req.params.code)) return invalid(res);
     const code = req.params.code.toUpperCase();
     const { type, value, active, expiresAt = null } = req.body || {};
-    if (!/^[A-Z0-9_-]{1,32}$/.test(code) || typeof active !== 'boolean'
+    if (typeof active !== 'boolean'
         || !['fixed', 'percent'].includes(type) || !money(value) || !value
         || (type === 'percent' && value > 100)
         || (expiresAt !== null && !isoTime(expiresAt))) return invalid(res);
@@ -176,6 +178,7 @@ export function createCommerce(env) {
     });
     res.json(product);
   });
+  registerOrders(router, { db, transaction, catalog, limit });
   router.use((error, _req, res, _next) => {
     if (error.status === 413) return res.status(413).json({ error: 'too_large' });
     if (error.status === 400) return invalid(res);

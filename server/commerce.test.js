@@ -122,3 +122,117 @@ test('local launch app serves commerce next to the closed waitlist', async t => 
     body: JSON.stringify({ password }),
   })).status, 200);
 });
+
+async function checkout(t) {
+  const api = await fixture(t);
+  const { request } = api;
+  await api.login();
+  const product = (await (await request('/store/catalog')).json()).products[0];
+  const region = { id: 'west', name: 'West', fee: 1500, active: true };
+  const settings = { instructions: 'Test only', regions: [region, { ...region, id: 'east' }] };
+  const rule = { type: 'percent', value: 10, active: true };
+  await request('/admin/settings', 'PUT', settings);
+  await request('/admin/discounts/test', 'PUT', rule);
+  const input = { cart: [{ slug: product.slug, size: 'M', quantity: 1 }], regionId: 'west', code: 'tEst' };
+  const quote = changes => request('/store/quote', 'POST', { ...input, ...changes });
+  const response = await quote();
+  assert.equal(response.status, 200);
+  const terms = await response.json();
+  const sharp = (await import('sharp')).default;
+  const bytes = await sharp({ create: { width: 4, height: 3, channels: 3, background: 'blue' } }).png().toBuffer();
+  const buyer = { name: 'Example', phone: '0123456789', address: 'Street', city: 'City', country: 'Country' };
+  const body = { ...input, total: terms.total, token: terms.token, buyer, image: 'data:image/png;base64,' + bytes.toString('base64') };
+  const submit = changes => request('/store/orders', 'POST', { ...body, ...changes });
+  return { ...api, quote, submit, product, region, settings, terms, body, rule };
+}
+
+test('quote previews, rounding, fixed discount cap, expiry and ASCII codes', async t => {
+  const { request, quote, product, settings, rule, terms } = await checkout(t);
+  const { total } = terms;
+  assert.equal(total,11310);
+  assert.ok(terms.token);
+  const preview = await (await quote({ regionId: '' })).json();
+  assert.equal(preview.total, 9810);
+  assert.equal(preview.shipping, null);
+  assert.equal(preview.token, null);
+  assert.equal((await quote({ code: 'teſt' })).status, 400);
+  assert.equal((await request('/admin/discounts/teſt', 'PUT', rule)).status, 400);
+  await request('/admin/products/' + product.slug, 'PUT', { ...product, price: 10905 });
+  assert.equal((await (await quote()).json()).discount, 1091);
+  await request('/admin/discounts/test', 'PUT', { ...rule, type: 'fixed', value: 20000 });
+  assert.equal((await (await quote()).json()).total, 1500);
+  await request('/admin/settings', 'PUT', { ...settings, instructions: '' });
+  assert.equal((await (await quote()).json()).token, null);
+  await request('/admin/discounts/test', 'PUT', { ...rule, expiresAt: new Date(0).toISOString() });
+  assert.equal((await quote()).status, 400);
+});
+
+test('submit binds region, instructions, availability, price, code, cart and expiry', async t => {
+  const { request, submit, product, settings, region, body, rule } = await checkout(t);
+  for (const changes of [{ regionId: 'east' }, { total: 1 }, { total: undefined }, { code: '' },
+    { cart: [{ ...body.cart[0], quantity: 2 }] }]) {
+    assert.equal((await submit(changes)).status, 409);
+  }
+  for (const changes of [{ regions: [{ ...region, active: false }] }, { instructions: 'Changed' }]) {
+    await request('/admin/settings', 'PUT', { ...settings, ...changes });
+    assert.equal((await submit()).status, 409);
+  }
+  await request('/admin/settings', 'PUT', settings);
+  for (const changes of [{ sizes: [] }, { price: 11100 }]) {
+    await request('/admin/products/' + product.slug, 'PUT', { ...product, ...changes });
+    assert.equal((await submit()).status, 409);
+  }
+  await request('/admin/products/' + product.slug, 'PUT', product);
+  await request('/admin/discounts/test', 'PUT', { ...rule, active: false });
+  assert.equal((await submit()).status, 409);
+  await request('/admin/discounts/test', 'PUT', rule);
+  t.mock.method(Date, 'now', () => Date.parse('2099-01-01'));
+  assert.equal((await submit()).status, 409);
+});
+
+test('atomic private review, concurrent retries, restart and logout', async t => {
+  const { request, login, submit, body, reopen, product } = await checkout(t);
+  assert.equal((await submit({ image: 'data:image/png;base64,YWJj' })).status, 400);
+  assert.equal((await submit({ buyer: {} })).status, 400);
+  const [order, concurrent] = await Promise.all([submit(), submit()].map(async r => (await r).json()));
+  assert.equal(order.status, 'pending');
+  assert.equal(order.id, concurrent.id);
+  await request('/admin/products/' + product.slug, 'PUT', { ...product, active: false });
+  reopen();
+  const retry = await (await submit()).json();
+  assert.equal(retry.id,order.id);
+  assert.equal((await submit({ buyer: { ...body.buyer, name: 'Other' } })).status, 409);
+  assert.equal((await request('/admin/orders')).status, 401);
+  await login();
+  const { orders } = await (await request('/admin/orders')).json();
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0].items[0].price, 10900);
+  assert.equal(orders[0].region.name, 'West');
+  assert.equal(orders[0].receipt, undefined);
+  const path = '/admin/orders/' + order.id;
+  const receipt = await request(path + '/receipt');
+  assert.match(receipt.headers.get('cache-control'), /no-store/);
+  assert.equal(receipt.headers.get('content-type'), 'image/webp');
+  assert.equal((await request('/store/images/' + order.id)).status, 404);
+  assert.equal((await request(path, 'PATCH', { status: 'paid' })).status, 400);
+  assert.equal((await request(path, 'PATCH', { status: 'confirmed' })).status, 200);
+  assert.equal((await request(path, 'PATCH', { status: 'rejected' })).status, 409);
+  await request('/admin/session', 'DELETE');
+  const afterLogout = await request(path + '/receipt');
+  assert.equal(afterLogout.status,401);
+});
+
+test('free checkout cannot be submitted and oversized receipts fail without consuming a quote', async t => {
+  const { request, settings, region, submit, quote, rule } = await checkout(t);
+  const image = 'data:image/png;base64,' + Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64');
+  assert.equal((await submit({ image })).status, 400);
+  const order = await (await submit()).json();
+  const rejected = await request('/admin/orders/' + order.id, 'PATCH', { status: 'rejected' });
+  assert.equal((await rejected.json()).status, 'rejected');
+  await request('/admin/settings', 'PUT', { ...settings, regions: [{ ...region, fee: 0 }] });
+  await request('/admin/discounts/test', 'PUT', { ...rule, value: 100 });
+  const free = await (await quote()).json();
+  assert.equal(free.total, 0);
+  assert.equal(free.token, null);
+  assert.equal((await submit({ token: free.token, total: free.total })).status, 409);
+});
