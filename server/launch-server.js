@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import express from 'express';
+import { createCommerce } from './commerce.js';
 import { createLaunchRouter, openWaitlist, sendLaunchNotices } from './waitlist.js';
 
 export function createLaunchApp(env) {
@@ -11,6 +12,7 @@ export function createLaunchApp(env) {
   const storeOpen = env.STORE_OPEN === 'true';
   const defaultDatabase = fileURLToPath(new URL('../.data/launch.sqlite', import.meta.url));
   const waitlist = openWaitlist(env.STORE_DB_PATH || defaultDatabase);
+  const commerce = createCommerce({ ...env, STORE_DB_PATH: env.STORE_DB_PATH || defaultDatabase });
   const app = express();
   app.disable('x-powered-by');
   if (env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(env.TRUST_PROXY_HOPS));
@@ -30,8 +32,13 @@ export function createLaunchApp(env) {
     }
     : undefined;
   app.use('/api', createLaunchRouter(waitlist, storeOpen, saveToSheet));
+  app.use('/api', commerce.router);
   app.use('/api', (_request, response) => response.status(404).json({ error: 'not_found' }));
-  return { app, waitlist, storeOpen };
+  const close = () => {
+    commerce.close();
+    waitlist.close();
+  };
+  return { app, waitlist: { ...waitlist, close }, storeOpen };
 }
 
 function createSender(env) {
