@@ -74,6 +74,19 @@ export function registerOrders(router, { db, transaction, catalog, limit }) {
     res.json({ subtotal, discount, shipping, total, instructions, code, token, expiresAt });
   });
 
+  router.post('/store/recover', limit(60), json({ limit: '2kb' }), (req, res) => {
+    const token = req.body?.token;
+    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return invalid(res);
+    const key = digest(token);
+    let order;
+    transaction(() => {
+      order = db.prepare('SELECT id,status FROM orders WHERE token=?').get(key);
+      // A late image decode must fail the quote check in the submission transaction.
+      if (!order) db.prepare('DELETE FROM quotes WHERE token=?').run(key);
+    });
+    res.json(order || { status: 'cancelled' });
+  });
+
   router.post('/store/orders', limit(30), json({ limit: '7mb' }), async (req, res) => {
     const { token, total, image, cart, code, regionId } = req.body || {};
     const buyer = readBuyer(req.body?.buyer);

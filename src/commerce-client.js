@@ -38,3 +38,16 @@ export function errorText(error) {
     unauthorized: 'كلمة المرور غير صحيحة.',
   })[error.message] || 'تعذّر إتمام العملية. تحقق من الاتصال وحاول مجددًا.';
 }
+
+export const pendingKey = 'lord-pending-order';
+
+export function rememberSubmission(storage, token) {
+  const pending = storage.getItem(pendingKey);
+  if (pending && pending !== token) return false;
+  storage.setItem(pendingKey, token);
+  return storage.getItem(pendingKey) === token;
+}
+
+export function forgetSubmission(storage, token) {
+  if (storage.getItem(pendingKey) === token) storage.removeItem(pendingKey);
+}

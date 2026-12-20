@@ -236,3 +236,16 @@ test('free checkout cannot be submitted and oversized receipts fail without cons
   assert.equal(free.token, null);
   assert.equal((await submit({ token: free.token, total: free.total })).status, 409);
 });
+
+test('recovery returns only order identity or cancels an outstanding quote before a late write', async t => {
+  const { request, submit, terms, quote, reopen } = await checkout(t);
+  const recover = token => request('/store/recover', 'POST', { token });
+  assert.equal((await recover('bad')).status, 400);
+  assert.deepEqual(await (await recover(terms.token)).json(), { status: 'cancelled' });
+  assert.equal((await submit()).status, 409);
+  const next = await (await quote()).json();
+  const saved = await (await submit({ token: next.token })).json();
+  reopen();
+  assert.deepEqual(await (await recover(next.token)).json(), { id: saved.id, status: 'pending' });
+  assert.deepEqual(await (await recover(next.token)).json(), saved);
+});

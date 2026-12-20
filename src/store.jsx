@@ -33,13 +33,18 @@ export function StoreProvider({ children }) {
   const [regionId, setRegionId] = useState('');
   const [code, setCode] = useState('');
 
+  async function refreshCatalog(isCurrent = () => true) {
+    const data = await api('store/catalog');
+    if (!isCurrent()) return;
+    const valid = reconcileCart(cart, data.products);
+    setRemoved(valid.length !== cart.length);
+    setCart(valid);
+    setRegionId(id => data.regions.some(region => region.id === id) ? id : '');
+    setCatalog(data);
+  }
+
   useEffect(() => {
-    api('store/catalog').then(data => {
-      const valid = reconcileCart(cart, data.products);
-      setRemoved(valid.length !== cart.length);
-      setCart(valid);
-      setCatalog(data);
-    }).catch(() => setFailed(true));
+    refreshCatalog().catch(() => setFailed(true));
   }, []);
 
   if (!catalog) return <main className="page-shell" role="status">
@@ -70,7 +75,7 @@ export function StoreProvider({ children }) {
   return (
     <StoreContext.Provider value={{
       t, copy, money, cart, count, subtotal, addItem, setQuantity,
-      ...catalog, findProduct, regionId, setRegionId, code, setCode,
+      ...catalog, refreshCatalog, findProduct, regionId, setRegionId, code, setCode,
       clearCart: () => { setCart([]); setCode(''); setRegionId(''); },
     }}>
       {removed && <div role="alert" className="cart-notice">أزلنا القطع أو المقاسات غير المتاحة من سلتك. <button className="text-link" onClick={() => setRemoved(false)}>إغلاق</button></div>}
