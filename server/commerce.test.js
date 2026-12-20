@@ -146,6 +146,42 @@ async function checkout(t) {
   return { ...api, quote, submit, product, region, settings, terms, body, rule };
 }
 
+test('stock quantities survive restart and reject invalid or stale edits', async t => {
+  const { request, login, reopen, product } = await checkout(t);
+  const path = '/admin/products/' + product.slug;
+  for (const stock of [{ M: -1 }, { M: 2.5 }, { M: '2' }, { XXL: 2 }]) {
+    assert.equal((await request(path, 'PUT', { ...product, stock })).status, 400);
+  }
+  assert.equal((await request(path, 'PUT', { ...product, stock: { M: 4, L: 0 } })).status, 200);
+  assert.equal((await request(path, 'PUT', { ...product, stock: { M: 2 }, expectedStock: { M: 3 } })).status, 409);
+  assert.equal((await request(path, 'PUT', { ...product, price: 10100 })).status, 200);
+  reopen();
+  await login();
+  const data = await (await request('/admin/data')).json();
+  assert.deepEqual(data.products[0].stock, { M: 4, L: 0 });
+});
+
+test('reserving the final piece is atomic and rejecting restores it once', async t => {
+  const { request, quote, submit, body, product } = await checkout(t);
+  assert.equal((await request('/admin/products/' + product.slug, 'PUT', { ...product, stock: { M: 1, L: 4 } })).status, 200);
+  const { token } = await (await quote()).json();
+  const responses = await Promise.all([submit(), submit({ token })]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+  const order = await responses.find(r => r.ok).json();
+  const catalog = async () => (await (await request('/store/catalog')).json()).products[0].stock;
+  assert.deepEqual(await catalog(), { M: 0, L: 4 });
+  assert.equal((await quote()).status, 400);
+  const review = '/admin/orders/' + order.id;
+  assert.equal((await request(review, 'PATCH', { status: 'rejected' })).status, 200);
+  assert.equal((await request(review, 'PATCH', { status: 'rejected' })).status, 200);
+  assert.deepEqual(await catalog(), { M: 1, L: 4 });
+  const next = await (await quote()).json();
+  const placed = await (await submit({ token: next.token })).json();
+  assert.equal((await submit({ token: next.token, total: body.total })).status, 200);
+  assert.equal((await request('/admin/orders/' + placed.id, 'PATCH', { status: 'confirmed' })).status, 200);
+  assert.deepEqual(await catalog(), { M: 0, L: 4 });
+});
+
 test('quote previews, rounding, fixed discount cap, expiry and ASCII codes', async t => {
   const { request, quote, product, settings, rule, terms } = await checkout(t);
   const { total } = terms;

@@ -16,6 +16,7 @@ function calculate({ cart, regionId = '', code = '' }, catalog) {
     const product = catalog.products.find(p => p.slug === slug && p.active);
     if (!product?.sizes.includes(size) || !Number.isInteger(quantity) || quantity < 1 || quantity > 99
         || seen.has(slug + '/' + size)) return { error: 'invalid_cart' };
+    if (quantity > (product.stock?.[size] ?? Infinity)) return { error: 'insufficient_stock' };
     seen.add(slug + '/' + size);
     const { price, name, color, image } = product;
     items.push({ slug, size, quantity, price, name, color, image });
@@ -48,7 +49,7 @@ function readBuyer(input) {
   return buyer;
 }
 
-export function registerOrders(router, { db, transaction, catalog, limit }) {
+export function registerOrders(router, { db, transaction, catalog, getProduct, saveProduct, limit }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS quotes (
       token TEXT PRIMARY KEY, terms TEXT NOT NULL, expiry INTEGER NOT NULL
@@ -116,7 +117,15 @@ export function registerOrders(router, { db, transaction, catalog, limit }) {
       const terms = calculate(req.body, catalog(true));
       if (terms.error || !terms.region || !terms.instructions || terms.total <= 0
           || total !== terms.total || quote()?.terms !== digest(terms)) return;
-      const snapshot = JSON.stringify({ ...terms, buyer, createdAt: new Date().toISOString() });
+      const reservations = [];
+      for (const { slug, size, quantity } of terms.items) {
+        const product = getProduct(slug);
+        if (product.stock?.[size] === undefined) continue;
+        product.stock[size] -= quantity;
+        saveProduct(product);
+        reservations.push({ slug, size, quantity });
+      }
+      const snapshot = JSON.stringify({ ...terms, buyer, reservations, createdAt: new Date().toISOString() });
       result = { id: randomUUID(), status: 'pending', fingerprint };
       db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?)')
         .run(result.id, key, fingerprint, snapshot, receipt, result.status);
@@ -127,7 +136,10 @@ export function registerOrders(router, { db, transaction, catalog, limit }) {
 
   router.get('/admin/orders', (_req, res) => {
     const rows = db.prepare('SELECT id,status,snapshot FROM orders ORDER BY rowid DESC').all();
-    res.json({ orders: rows.map(({ id, status, snapshot }) => ({ id, status, ...JSON.parse(snapshot) })) });
+    res.json({ orders: rows.map(({ id, status, snapshot }) => {
+      const { reservations, ...details } = JSON.parse(snapshot);
+      return { id, status, ...details };
+    }) });
   });
   router.get('/admin/orders/:id/receipt', (req, res) => {
     const row = db.prepare('SELECT receipt FROM orders WHERE id=?').get(req.params.id);
@@ -138,12 +150,23 @@ export function registerOrders(router, { db, transaction, catalog, limit }) {
     const { id } = req.params;
     const status = req.body?.status;
     if (!['confirmed', 'rejected'].includes(status)) return invalid(res);
-    const update = db.prepare("UPDATE orders SET status=? WHERE id=? AND status='pending'").run(status, id);
-    if (!update.changes) {
-      const row = db.prepare('SELECT status FROM orders WHERE id=?').get(id);
-      if (!row) return res.status(404).end();
-      if (row.status !== status) return res.status(409).json({ error: 'already_reviewed' });
-    }
+    let order;
+    transaction(() => {
+      order = db.prepare('SELECT status,snapshot FROM orders WHERE id=?').get(id);
+      if (order?.status !== 'pending') return;
+      if (status === 'rejected') {
+        for (const { slug, size, quantity } of JSON.parse(order.snapshot).reservations || []) {
+          const product = getProduct(slug);
+          if (product?.stock?.[size] === undefined) continue;
+          product.stock[size] += quantity;
+          saveProduct(product);
+        }
+      }
+      db.prepare('UPDATE orders SET status=? WHERE id=?').run(status, id);
+      order.status = status;
+    });
+    if (!order) return res.status(404).end();
+    if (order.status !== status) return res.status(409).json({ error: 'already_reviewed' });
     res.json({ id, status });
   });
 }

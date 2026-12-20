@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { api, money, reconcileCart } from './commerce-client.js';
+import { api, money, quantityLimit, reconcileCart } from './commerce-client.js';
 import { originalCopy } from './original-copy.js';
 
 const StoreContext = createContext(null);
@@ -37,7 +37,7 @@ export function StoreProvider({ children }) {
     const data = await api('store/catalog');
     if (!isCurrent()) return;
     const valid = reconcileCart(cart, data.products);
-    setRemoved(valid.length !== cart.length);
+    setRemoved(valid.length !== cart.length || valid.some((line, i) => line !== cart[i]));
     setCart(valid);
     setRegionId(id => data.regions.some(region => region.id === id) ? id : '');
     setCatalog(data);
@@ -55,17 +55,21 @@ export function StoreProvider({ children }) {
   const copy = (english, arabic) => arabic;
 
   function addItem(slug, size) {
+    const limit = quantityLimit(findProduct(slug), size);
+    if (!limit || (cart.find(item => item.slug === slug && item.size === size)?.quantity ?? 0) >= limit) return false;
     setCart((items) => {
       const existing = items.find((item) => item.slug === slug && item.size === size);
       if (!existing) return [...items, { slug, size, quantity: 1 }];
-      return items.map((item) => item === existing ? { ...item, quantity: Math.min(99, item.quantity + 1) } : item);
+      return items.map((item) => item === existing ? { ...item, quantity: Math.min(limit, item.quantity + 1) } : item);
     });
+    return true;
   }
 
   function setQuantity(slug, size, quantity) {
+    const next = Math.min(quantityLimit(findProduct(slug), size), quantity);
     setCart((items) => items.flatMap((item) => {
       if (item.slug !== slug || item.size !== size) return [item];
-      return quantity <= 0 ? [] : [{ ...item, quantity: Math.min(99, quantity) }];
+      return next <= 0 ? [] : [{ ...item, quantity: next }];
     }));
   }
 
@@ -78,7 +82,7 @@ export function StoreProvider({ children }) {
       ...catalog, refreshCatalog, findProduct, regionId, setRegionId, code, setCode,
       clearCart: () => { setCart([]); setCode(''); setRegionId(''); },
     }}>
-      {removed && <div role="alert" className="cart-notice">أزلنا القطع أو المقاسات غير المتاحة من سلتك. <button className="text-link" onClick={() => setRemoved(false)}>إغلاق</button></div>}
+      {removed && <div role="alert" className="cart-notice">حدّثنا سلتك حسب القطع والكميات المتاحة. <button className="text-link" onClick={() => setRemoved(false)}>إغلاق</button></div>}
       {children}
     </StoreContext.Provider>
   );

@@ -33,11 +33,22 @@ export function ProductEditor({ item, save }) {
       const value = data.get(key).trim();
       return item[key]?.[1] === value ? item[key] : [value, value];
     };
+    const stock = {};
+    const expectedStock = {};
+    for (const size of sizes) {
+      const value = data.get('stock-' + size);
+      const previous = item.stock?.[size] ?? null;
+      if (value !== '' && Number(value) !== previous) {
+        stock[size] = Number(value);
+        expectedStock[size] = previous;
+      }
+    }
     save('products/' + slug, {
       name: pair('name'), color: pair('color'), swatch: data.get('swatch'),
       category: data.get('category'), collection: data.get('collection'), image,
       description: data.get('description').trim(), price: amount(data.get('price')),
       sizes: data.getAll('size'), active: data.has('active'),
+      stock, expectedStock,
     });
   }
   return <form onSubmit={submit}>
@@ -62,6 +73,17 @@ export function ProductEditor({ item, save }) {
         {size}
       </label>)}</div>
     </div>
+    <fieldset className="product-stock">
+      <legend>الكمية المتاحة للبيع</legend>
+      <p className="stock-hint">أدخل عدد القطع لكل مقاس. الصفر يعني نفاد الكمية، والخانة الفارغة تعني أن المخزون غير محدد لهذا المقاس.</p>
+      <div className="stock-fields">{sizes.map(size => <label key={size}>
+        <bdi>{size}</bdi>
+        <input type="number" dir="ltr" aria-label={'كمية المقاس ' + size} name={'stock-' + size}
+          min="0" max={Math.max(1000000, item.stock?.[size] ?? 0)} step="1"
+          placeholder="غير محدد" defaultValue={item.stock?.[size] ?? (item.slug ? '' : 0)}
+          required={!item.slug || item.stock?.[size] !== undefined} />
+      </label>)}</div>
+    </fieldset>
     <label>الوصف<textarea name="description" rows={3} maxLength={3000} defaultValue={item.description} /></label>
     <Toggle value={item.active}>ظاهر في المتجر</Toggle>
     <Save disabled={!image} />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, errorText, pendingKey, rememberSubmission, forgetSubmission } from './commerce-client.js';
+import { api, errorText, pendingKey, quantityLimit, rememberSubmission, forgetSubmission } from './commerce-client.js';
 import { ImageField } from './ImageField.jsx';
 import { photo, productPath } from './catalog.js';
 import { useStore } from './store.jsx';
@@ -40,7 +40,7 @@ function CartContents() {
                       <div className="quantity" role="group" aria-label={copy('Quantity for ', 'كمية ') + name + ' ' + size}>
                         <button disabled={quantity === 1} type="button" onClick={() => change(quantity - 1)} aria-label={copy('Decrease quantity', 'تقليل الكمية')}>−</button>
                         <output>{quantity}</output>
-                        <button disabled={quantity === 99} type="button" onClick={() => change(quantity + 1)} aria-label={copy('Increase quantity', 'زيادة الكمية')}>+</button>
+                        <button disabled={quantity >= quantityLimit(product, size)} type="button" onClick={() => change(quantity + 1)} aria-label={copy('Increase quantity', 'زيادة الكمية')}>+</button>
                       </div>
                       <button type="button" className="text-link" onClick={() => change(0)}>{copy('Remove', 'إزالة')}</button>
                     </div>
@@ -196,7 +196,7 @@ function OrderSummary({ checkout = false, onSaved, recovered }) {
     {dirty && <p>طبّق الرمز أو امسحه للمتابعة.</p>}
     {updating ? <p role="status">جارٍ تحديث التفاصيل…</p>
       : updateFailed ? <p role="alert">تعذّر تحديث التفاصيل. <button type="button" className="text-link" onClick={renew}>إعادة المحاولة</button></p>
-      : error ? <p role="alert">{errorText(error)} <button type="button" onClick={refresh} className="text-link">إعادة المحاولة</button></p>
+      : error ? <p role="alert">{errorText(error)} <button type="button" onClick={renew} className="text-link">تحديث السلة</button></p>
       : !quote ? <p role="status">جارٍ حساب الإجمالي…</p>
       : <>
         <dl className="totals" aria-live="polite">

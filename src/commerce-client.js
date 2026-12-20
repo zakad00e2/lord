@@ -1,12 +1,19 @@
+export function quantityLimit(product, size) {
+  return product?.active && product.sizes.includes(size)
+    ? Math.min(99, product.stock?.[size] ?? 99)
+    : 0;
+}
+
 export function reconcileCart(cart, products) {
   const seen = new Set();
-  return cart.filter(line => {
-    if (!line || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 99) return false;
+  return cart.flatMap(line => {
+    if (!line || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 99) return [];
     const product = products.find(item => item.slug === line.slug);
     const key = line.slug + '/' + line.size;
-    if (!product?.active || !product.sizes.includes(line.size) || seen.has(key)) return false;
+    const limit = quantityLimit(product, line.size);
+    if (!limit || seen.has(key)) return [];
     seen.add(key);
-    return true;
+    return [line.quantity > limit ? { ...line, quantity: limit } : line];
   });
 }
 
@@ -30,6 +37,8 @@ export function errorText(error) {
   if (error.status === 429) return 'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.';
   return ({
     invalid_cart: 'تغيّر توفر إحدى القطع. راجع السلة بعد تحديث الصفحة.',
+    insufficient_stock: 'الكمية المطلوبة لم تعد متوفرة. حدّث السلة لمراجعة الكمية المتاحة.',
+    stock_changed: 'تغيّر المخزون أثناء التعديل. أغلق نافذة المنتج وافتحه مجددًا لتحميل الكمية الحالية.',
     invalid_region: 'هذه المنطقة غير متاحة الآن. اختر منطقة أخرى.',
     invalid_code: 'رمز الخصم غير صالح أو منتهي الصلاحية.',
     already_reviewed: 'سبق أن تمت مراجعة الطلب. حدّث قائمة الطلبات.',

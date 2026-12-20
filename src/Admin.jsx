@@ -17,14 +17,22 @@ function Status({ active, children }) {
 }
 
 function Row({ section, item }) {
-  if (section === 'products') return <>
+  if (section === 'products') {
+    const tracked = item.sizes.filter(size => item.stock?.[size] !== undefined);
+    const count = tracked.reduce((total, size) => total + item.stock[size], 0);
+    return <>
     <span className="identity"><img src={photo(item.image.replace(/\.png$/, '-card-soft.webp'))} alt="" />
       <span>{item.name[1]}<small>{categories[item.category].name[1]} · {item.color[1]}</small></span>
     </span>
-    <bdi>{item.sizes.join(' · ') || 'نفدت المقاسات'}</bdi>
+    <span><bdi>{item.sizes.join(' · ') || 'لا توجد مقاسات مفعّلة'}</bdi>
+      {!!item.sizes.length && <small>{tracked.length ? <>
+        <bdi>{count}</bdi> {tracked.length === item.sizes.length ? 'قطعة متاحة' : 'قطعة في المقاسات المحددة'}
+      </> : 'الكمية غير محددة'}</small>}
+    </span>
     <bdi>{money(item.price)}</bdi>
     <Status active={item.active}>{item.active ? 'ظاهر' : 'مخفي'}</Status>
-  </>;
+    </>;
+  }
   if (section === 'discounts') {
     const expired = item.expiresAt && Date.parse(item.expiresAt) <= Date.now();
     return <>
@@ -125,7 +133,16 @@ export function Admin() {
   function save(path, values) {
     run(async () => {
       const review = section === 'orders';
-      const saved = await api('admin/' + path, review ? 'PATCH' : 'PUT', values);
+      let saved;
+      try {
+        saved = await api('admin/' + path, review ? 'PATCH' : 'PUT', values);
+      } catch (err) {
+        if (err.message === 'stock_changed') {
+          const fresh = await api('admin/data');
+          setData({ ...data, ...fresh });
+        }
+        throw err;
+      }
       if (section === 'settings') setData({ ...data, ...saved });
       else {
         const rows = data[section];

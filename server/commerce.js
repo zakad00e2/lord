@@ -21,6 +21,13 @@ const limit = (count, options) => rateLimit({
   windowMs: 15 * 60_000, limit: count, message: { error: 'rate_limited' }, ...options,
 });
 
+function validStock(stock, allowUnset = false) {
+  return stock && typeof stock === 'object' && !Array.isArray(stock)
+    && Object.entries(stock).every(([size, quantity]) =>
+      sizes.includes(size) && ((allowUnset && quantity === null)
+        || (Number.isSafeInteger(quantity) && quantity >= 0 && (allowUnset || quantity <= 1000000))));
+}
+
 function validSettings({ instructions, regions }) {
   return typeof instructions === 'string' && instructions.length <= 4000
     && Array.isArray(regions) && regions.length <= 100
@@ -124,6 +131,11 @@ function sessions(router, env) {
 
 export function createCommerce(env) {
   const { db, put, transaction, catalog } = openCatalog(env.STORE_DB_PATH);
+  const readProduct = db.prepare("SELECT data FROM catalog WHERE kind='product' AND id=?");
+  const getProduct = slug => {
+    const row = readProduct.get(slug);
+    return row && JSON.parse(row.data);
+  };
   const router = Router();
   sessions(router, env);
   router.get('/store/catalog', (_req, res) => res.json(catalog()));
@@ -156,9 +168,13 @@ export function createCommerce(env) {
   });
   router.put('/admin/products/:slug', limit(100), json({ limit: '7mb' }), async (req, res) => {
     const { slug } = req.params;
-    const { name, color, swatch, category, collection, description, price, sizes, active, image } = req.body || {};
+    const { name, color, swatch, category, collection, description, price, sizes, active, image,
+      stock, expectedStock } = req.body || {};
     const product = { slug, name, color, swatch, category, collection, description, price, sizes, active, image };
     if (!validProduct(product)) return invalid(res);
+    if ((stock !== undefined && !validStock(stock))
+        || (expectedStock !== undefined && (!validStock(expectedStock, true) || !stock
+          || Object.keys(stock).some(size => !Object.hasOwn(expectedStock, size))))) return invalid(res);
     let bytes, id;
     if (image.startsWith('data:')) {
       try {
@@ -172,13 +188,21 @@ export function createCommerce(env) {
       const match = /^\/api\/store\/images\/([a-f0-9-]{36})$/.exec(image);
       if (!match || !db.prepare('SELECT 1 FROM product_images WHERE id=?').get(match[1])) return invalid(res);
     }
+    let stockChanged = false;
     transaction(() => {
+      const previous = getProduct(slug)?.stock;
+      stockChanged = expectedStock !== undefined && Object.keys(stock)
+        .some(size => (previous?.[size] ?? null) !== expectedStock[size]);
+      if (stockChanged) return;
+      if (previous || stock) product.stock = { ...previous, ...stock };
       if (bytes) db.prepare('INSERT INTO product_images VALUES (?,?)').run(id, bytes);
       put('product', slug, product);
     });
+    if (stockChanged) return res.status(409).json({ error: 'stock_changed' });
     res.json(product);
   });
-  registerOrders(router, { db, transaction, catalog, limit });
+  registerOrders(router, { db, transaction, catalog, getProduct,
+    saveProduct: product => put('product', product.slug, product), limit });
   router.use((error, _req, res, _next) => {
     if (error.status === 413) return res.status(413).json({ error: 'too_large' });
     if (error.status === 400) return invalid(res);

@@ -22,3 +22,15 @@ test('pending checkout remembers only the token and never replaces an unresolved
   forgetSubmission(storage, 'first');
   assert.equal(rememberSubmission(storage, 'next'), true);
 });
+
+test('reconcile reduces quantities to available stock and drops sold-out sizes', () => {
+  const products = [{ slug: 'hoodie', sizes: ['S', 'M', 'L'], active: true, stock: { S: 0, M: 2 } }];
+  assert.deepEqual(reconcileCart([
+    { slug: 'hoodie', size: 'S', quantity: 1 },
+    { slug: 'hoodie', size: 'M', quantity: 3 },
+    { slug: 'hoodie', size: 'L', quantity: 4 },
+  ], products), [
+    { slug: 'hoodie', size: 'M', quantity: 2 },
+    { slug: 'hoodie', size: 'L', quantity: 4 },
+  ]);
+});

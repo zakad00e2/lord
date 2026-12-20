@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { categories, deliveryInformation, photo, productPath } from './catalog.js';
+import { quantityLimit } from './commerce-client.js';
 import { useStore } from './store.jsx';
 import { EmptyState, PageHeading, PolicyContent, ProductCard } from './ui.jsx';
 
@@ -108,6 +109,7 @@ function ProductDetails({ product }) {
   const collection = categories[product.category];
   const variants = products.filter((item) => item.category === product.category && item.collection === product.collection);
   const siblings = variants.filter((item) => item.slug !== product.slug);
+  const inStock = product.sizes.some(option => quantityLimit(product, option) > 0);
 
   return (
     <main id="main-content" className="page-shell product-page">
@@ -128,18 +130,18 @@ function ProductDetails({ product }) {
             event.preventDefault();
             if (!size) {
               setStatus('size');
-              event.currentTarget.querySelector('input').focus();
+              event.currentTarget.querySelector('input:not(:disabled)')?.focus();
               return;
             }
-            addItem(product.slug, size);
-            setStatus('added');
+            setStatus(addItem(product.slug, size) ? 'added' : 'limit');
           }}>
             <fieldset className="variant-block">
               <legend>{copy('Size', 'المقاس')}</legend>
               <div className="size-options">
                 {product.sizes.map((option) => (
                   <label key={option}>
-                    <input type="radio" name="size" value={option} checked={option === size} onChange={() => {
+                    <input type="radio" name="size" value={option} checked={option === size}
+                      disabled={!quantityLimit(product, option)} onChange={() => {
                       setSize(option);
                       setStatus('');
                     }} />
@@ -148,9 +150,10 @@ function ProductDetails({ product }) {
                 ))}
               </div>
             </fieldset>
-            <button className="action full" type="submit" disabled={!product.sizes.length}>{product.sizes.length ? 'أضف إلى السلة' : 'نفدت المقاسات'}</button>
+            <button className="action full" type="submit" disabled={!inStock}>{inStock ? 'أضف إلى السلة' : 'نفدت الكمية'}</button>
             <p className="form-status" role="status">
               {status === 'size' && copy('Choose a size to continue.', 'اختر المقاس للمتابعة.')}
+              {status === 'limit' && 'وصلت إلى الحد المتاح لهذا المقاس في السلة.'}
               {status === 'added' && <>{copy('Added to your bag.', 'أضفنا القطعة إلى سلتك.')} <Link className="text-link" to="/cart">{copy('View bag', 'عرض السلة')}</Link></>}
             </p>
           </form>

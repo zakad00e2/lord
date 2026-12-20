@@ -316,6 +316,7 @@ html[lang="ar"] body .product-card h3.product-name { font-size: 14px; line-heigh
 }
 .size-options input:checked + span { background: var(--ink-black); color: var(--ink-white); border-color: var(--ink-black); }
 .size-options input:focus-visible + span { outline: 2px solid var(--ink-black); outline-offset: 3px; }
+.size-options input:disabled + span { opacity: .45; text-decoration: line-through; cursor: not-allowed; }
 .size-guide-link { display: inline-block; margin-block-end: 20px; font-size: 13px; }
 .form-status { min-height: 1.5em; margin-block: 10px; font-size: 14px; }
 .detail-notes { display: grid; }
