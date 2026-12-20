@@ -20,11 +20,10 @@ export function startCommerceServer(env = process.env) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT.');
   const app = express();
   app.disable('x-powered-by');
-  if (env.TRUST_PROXY_HOPS) {
-    const hops = Number(env.TRUST_PROXY_HOPS);
-    if (!Number.isInteger(hops) || hops < 1) throw new Error('Invalid TRUST_PROXY_HOPS.');
-    app.set('trust proxy', hops);
+  if (!/^[1-9][0-9]*$/.test(env.TRUST_PROXY_HOPS || '') || !Number.isSafeInteger(Number(env.TRUST_PROXY_HOPS))) {
+    throw new Error('TRUST_PROXY_HOPS must be an explicit positive integer verified against every ingress path.');
   }
+  app.set('trust proxy', Number(env.TRUST_PROXY_HOPS));
   const commerce = createCommerce({ ...env, NODE_ENV: 'production' });
   app.get('/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ ok: true }));
   app.use('/api', commerce.router);

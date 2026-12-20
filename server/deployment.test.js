@@ -8,7 +8,7 @@ import { deploymentConfig } from './deployment-config.js';
 
 test('standalone API exposes health and commerce only, persisting across restart', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lord-deploy-'));
-  const env = { STORE_DB_PATH: join(directory, 'commerce.sqlite'), ADMIN_PASSWORD: 'synthetic-test-password', STORE_ORIGINS: 'https://store.example', PORT: '0', HOST: '127.0.0.1', NODE_ENV: 'production' };
+  const env = { STORE_DB_PATH: join(directory, 'commerce.sqlite'), ADMIN_PASSWORD: 'synthetic-test-password', STORE_ORIGINS: 'https://store.example', PORT: '0', HOST: '127.0.0.1', NODE_ENV: 'production', TRUST_PROXY_HOPS: '1' };
   let running;
   try {
     running = startCommerceServer(env);
@@ -19,6 +19,15 @@ test('standalone API exposes health and commerce only, persisting across restart
     for (const path of ['/', '/.env', '/api/launch', '/api/waitlist', '/api/admin/data']) {
       assert.equal((await fetch(base + path)).status, path.endsWith('data') ? 401 : 404);
     }
+    const login = (forwarded) => fetch(base + '/api/admin/session', {
+      method: 'POST', headers: { Origin: env.STORE_ORIGINS, 'Content-Type': 'application/json', 'X-Forwarded-For': forwarded },
+      body: JSON.stringify({ password: 'incorrect' }),
+    });
+    for (let i = 0; i < 5; i++) assert.equal((await login('192.0.2.10')).status, 401);
+    assert.equal((await login('192.0.2.10')).status, 429);
+    assert.equal((await login('192.0.2.11')).status, 401);
+    // A forged leftmost client cannot escape the limit for the trusted rightmost hop.
+    assert.equal((await login('198.51.100.99, 192.0.2.10')).status, 429);
     const initial = await (await fetch(base + '/api/store/catalog')).json();
     assert.equal(initial.products.length, 12);
     await running.close();
@@ -48,4 +57,11 @@ test('commerce external routes precede SPA without intercepting waitlist', () =>
 test('production startup requires durable path, credentials and trusted origins', () => {
   assert.throws(() => startCommerceServer({}), /STORE_DB_PATH/);
   assert.throws(() => startCommerceServer({ STORE_DB_PATH: ':memory:' }), /STORE_DB_PATH/);
+});
+
+test('standalone startup refuses missing or ambiguous proxy settings', () => {
+  const env = { STORE_DB_PATH: join(tmpdir(), 'unused-commerce.sqlite'), ADMIN_PASSWORD: 'synthetic-test-password', STORE_ORIGINS: 'https://store.example' };
+  for (const value of [undefined, '', '0', '-1', 'true', '1.5', '1e2', '9007199254740992']) {
+    assert.throws(() => startCommerceServer({ ...env, TRUST_PROXY_HOPS: value }), /TRUST_PROXY_HOPS/);
+  }
 });
