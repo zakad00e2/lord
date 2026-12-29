@@ -25,7 +25,7 @@ function useLocalState(key, fallback, validate) {
   return [value, setValue];
 }
 
-export function StoreProvider({ children }) {
+export function StoreProvider({ initialCatalog, children }) {
   const [cart, setCart] = useLocalState('lord-cart', [], Array.isArray);
   const [catalog, setCatalog] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -33,9 +33,7 @@ export function StoreProvider({ children }) {
   const [regionId, setRegionId] = useState('');
   const [code, setCode] = useState('');
 
-  async function refreshCatalog(isCurrent = () => true) {
-    const data = await api('store/catalog');
-    if (!isCurrent()) return;
+  function applyCatalog(data) {
     const valid = reconcileCart(cart, data.products);
     setRemoved(valid.length !== cart.length || valid.some((line, i) => line !== cart[i]));
     setCart(valid);
@@ -43,9 +41,24 @@ export function StoreProvider({ children }) {
     setCatalog(data);
   }
 
+  async function refreshCatalog(isCurrent = () => true) {
+    const data = await api('store/catalog');
+    if (isCurrent()) applyCatalog(data);
+  }
+
   useEffect(() => {
-    refreshCatalog().catch(() => setFailed(true));
-  }, []);
+    let current = true;
+    initialCatalog
+      .then((data) => {
+        if (!current) return;
+        if (data) applyCatalog(data);
+        else setFailed(true);
+      })
+      .catch(() => {
+        if (current) setFailed(true);
+      });
+    return () => { current = false; };
+  }, [initialCatalog]);
 
   if (!catalog) {
     if (!failed) return null;

@@ -39,5 +39,14 @@ export const categories = {
 
 export const sizes = ['S', 'M', 'L', 'XL'];
 export const photo = (image) => typeof image === 'string' && image.startsWith('/') ? image : '/assets/' + (typeof image === 'number' ? image + '.jpg' : image);
+
+const optimizedProductImages = new Set(products.map(({ image }) => image).filter(image => /\.(png|webp)$/.test(image)));
+
+export function productPhoto(image, variant = 'card') {
+  if (!optimizedProductImages.has(image)) return photo(image);
+  const suffix = variant === 'detail' ? '-detail.webp' : '-card-soft.webp';
+  return photo(image.replace(/\.(png|webp)$/, suffix));
+}
+
 export const productPath = (product) => '/product/' + product.slug;
 export const findProduct = (slug) => products.find((product) => product.slug === slug);

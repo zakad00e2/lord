@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { photo, productPath } from './catalog.js';
+import { productPath, productPhoto } from './catalog.js';
 import { useStore } from './store.jsx';
 
 export { Wordmark } from './Wordmark.jsx';
@@ -31,7 +31,7 @@ export function ProductCard({ product, revealDelay = 0, reorder = false }) {
       variants={productCard} whileHover="preview" whileFocus="preview"
       transition={{ duration: 0.38, delay: revealDelay, layout: { duration: 0.3, ease: 'easeOut' } }}>
       <div className="product-media" data-category={product.category}>
-        <img src={photo(product.image.replace(/\.png$/, '-card-soft.webp'))} alt={name} loading="lazy" />
+        <img src={productPhoto(product.image)} alt={name} loading="lazy" decoding="async" />
       </div>
       <div className="product-info">
         <h3 className="product-name">{name}</h3>

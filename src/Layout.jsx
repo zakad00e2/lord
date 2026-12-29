@@ -19,8 +19,8 @@ const megaMenus = {
       ['بناطيل', '/shop/pants'],
     ],
     features: [
-      ['هوديز', '/shop/hoodies', '/assets/menu-grey-hoodie.png'],
-      ['سويت شيرت', '/shop/sweatshirts', '/assets/menu-black-sweatshirt.png'],
+      ['هوديز', '/shop/hoodies', '/assets/menu-grey-hoodie.webp'],
+      ['سويت شيرت', '/shop/sweatshirts', '/assets/menu-black-sweatshirt.webp'],
     ],
   },
 };
@@ -59,6 +59,7 @@ function Header() {
   const menuTrigger = useRef(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(null);
+  const [hasOpenedMenu, setHasOpenedMenu] = useState(false);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 4);
 
   useEffect(() => {
@@ -100,6 +101,11 @@ function Header() {
     menuTrigger.current?.focus();
   }
 
+  function changeMenu(key) {
+    setOpenMenu(key);
+    if (key) setHasOpenedMenu(true);
+  }
+
   return (
     <>
       <a className="skip-link" href="#main-content">{copy('Skip to content', 'تجاوز إلى المحتوى')}</a>
@@ -112,13 +118,13 @@ function Header() {
       }}>
         <nav className="nav-left" aria-label={copy('Primary', 'التنقل الرئيسي')}>
           {primaryLinks.map(([key, path]) => (
-            <div key={key} className="nav-entry" onMouseEnter={() => setOpenMenu(megaMenus[key] ? key : null)}>
-              <NavLink end to={path} className="hover-line" onFocus={() => setOpenMenu(megaMenus[key] ? key : null)}
+            <div key={key} className="nav-entry" onMouseEnter={() => changeMenu(megaMenus[key] ? key : null)}>
+              <NavLink end to={path} className="hover-line" onFocus={() => changeMenu(megaMenus[key] ? key : null)}
                 onClick={() => setOpenMenu(null)}>{t(key)}</NavLink>
               {megaMenus[key] && (
                 <button type="button" className="nav-menu-toggle" aria-label={`فتح قائمة ${t(key)}`}
                   aria-expanded={openMenu === key} aria-controls={`mega-${key}`}
-                  onClick={() => setOpenMenu((current) => current === key ? null : key)}>
+                  onClick={() => changeMenu(openMenu === key ? null : key)}>
                   <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
@@ -177,7 +183,7 @@ function Header() {
               <div className="mega-menu-features">
                 {content.features.map(([label, path, image]) => (
                   <Link key={path} className="mega-feature" to={path} onClick={() => setOpenMenu(null)}>
-                    <img src={image} alt="" />
+                    {hasOpenedMenu && <img src={image} alt="" decoding="async" />}
                     <span>{label}</span>
                   </Link>
                 ))}

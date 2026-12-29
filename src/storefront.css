@@ -224,8 +224,8 @@ html[lang="ar"] :is(.announcement-bar, .hero-kicker) {
 
 @media (prefers-reduced-motion: no-preference) {
   html:has(.store-opening) {
-    --opening-hold: 2400ms;
-    --opening-fade: 900ms;
+    --opening-hold: 1100ms;
+    --opening-fade: 450ms;
     --opening-ease: cubic-bezier(.22, 1, .36, 1);
     overflow: hidden;
   }
@@ -248,7 +248,7 @@ html[lang="ar"] :is(.announcement-bar, .hero-kicker) {
     mask-size: 300% 100%;
     mask-repeat: no-repeat;
     animation: store-opening-sweep var(--opening-hold) linear both,
-      store-opening-focus 2000ms var(--opening-ease) both;
+      store-opening-focus 900ms var(--opening-ease) both;
   }
   .store-opening-logo .wordmark-crop { aspect-ratio: 1040 / 320; }
   .store-opening-logo .wordmark-crop img {

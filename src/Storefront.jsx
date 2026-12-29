@@ -8,10 +8,10 @@ import { NotFound, Product, Search, Shop } from './Shop.jsx';
 import { StoreProvider } from './store.jsx';
 import { SmoothScroll } from './SmoothScroll.jsx';
 
-export function Storefront() {
+export function Storefront({ initialCatalog }) {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
-      <StoreProvider>
+      <StoreProvider initialCatalog={initialCatalog}>
         <BrowserRouter>
           <SmoothScroll />
           <Routes>

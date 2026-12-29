@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { api, errorText, pendingKey, quantityLimit, rememberSubmission, forgetSubmission } from './commerce-client.js';
 import { ImageField } from './ImageField.jsx';
 import { paymentMethods } from './payment-methods.js';
-import { photo, productPath } from './catalog.js';
+import { photo, productPath, productPhoto } from './catalog.js';
 import { useStore } from './store.jsx';
 import { EmptyState, PageHeading } from './ui.jsx';
 
@@ -39,7 +39,7 @@ function CartContents() {
                 <motion.li className="bag-item" key={slug + ':' + size}
                   layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.2 }}>
-                  <Link to={productPath(product)} className="bag-media"><img src={photo(product.image)} alt={name} /></Link>
+                  <Link to={productPath(product)} className="bag-media"><img src={productPhoto(product.image)} alt={name} decoding="async" /></Link>
                   <div className="bag-details">
                     <Link className="bag-name" to={productPath(product)}>{name}</Link>
                     <p>{copy(...product.color)} <span aria-hidden="true">/</span> <bdi>{size}</bdi></p>
@@ -210,7 +210,7 @@ function OrderSummary({ checkout = false, onSaved, recovered }) {
       {cart.map(({ slug, size, quantity }) => {
         const product = findProduct(slug);
         return <li key={slug + ':' + size}>
-          <img className="summary-image" src={photo(product.image)} alt="" width="56" height="64" />
+          <img className="summary-image" src={productPhoto(product.image)} alt="" width="56" height="64" decoding="async" />
           <div className="summary-item-details">
             <p>{product.name[1]}</p>
             <p>المقاس <bdi>{size}</bdi><span aria-hidden="true"> · </span>الكمية <bdi>{quantity}</bdi></p>

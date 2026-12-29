@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
-import { categories, deliveryInformation, photo, productPath } from './catalog.js';
+import { categories, deliveryInformation, productPath, productPhoto } from './catalog.js';
 import { quantityLimit } from './commerce-client.js';
 import { useStore } from './store.jsx';
 import { EmptyState, PageHeading, PolicyContent, ProductCard } from './ui.jsx';
@@ -134,7 +134,7 @@ function ProductDetails({ product }) {
       </nav>
       <div className="product-layout">
         <div className="detail-media" data-category={product.category}>
-          <motion.img src={photo(product.image)} alt={name} fetchPriority="high"
+          <motion.img src={productPhoto(product.image, 'detail')} alt={name} fetchPriority="high"
             initial={{ opacity: 0.65, scale: 1.025 }}
             animate={{ opacity: 1, scale: 1 }} />
         </div>

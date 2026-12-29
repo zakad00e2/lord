@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
+import { campaignImages } from './campaign-images.js';
 import { useStore } from './store.jsx';
 import { ProductCard } from './ui.jsx';
 
@@ -12,7 +13,8 @@ export function Home() {
       <CampaignHero />
 
       <section className="brand-intro" aria-label="طابع لورد">
-        <motion.img className="brand-intro-ornament" src="/assets/golden-sun.png" alt=""
+        <motion.img className="brand-intro-ornament" src="/assets/golden-sun.webp" alt=""
+          width={192} height={192} loading="lazy" decoding="async"
           initial={{ opacity: 0.5, rotate: -14, scale: 0.9 }}
           whileInView={{ opacity: 1, rotate: 0, scale: 1 }} viewport={{ once: true }}
           transition={{ duration: 0.55 }} />
@@ -52,8 +54,8 @@ function CampaignHero() {
     <section className="hero" aria-label={copy('Campaign', 'الحملة')}>
       <div className="hero-media">
         <picture>
-          <source media="(min-width: 761px)" srcSet="/assets/lord-hero-wide.webp" />
-          <motion.img src="/assets/lord-hero-4k.webp" alt={copy('Model wearing an embroidered sweatshirt in a garden', 'عارض يرتدي سويت شيرت مطرزًا في حديقة')} fetchPriority="high"
+          <source media={campaignImages.desktopMedia} srcSet={campaignImages.desktop} />
+          <motion.img src={campaignImages.mobile} alt={copy('Model wearing an embroidered sweatshirt in a garden', 'عارض يرتدي سويت شيرت مطرزًا في حديقة')} fetchPriority="high"
             initial={{ scale: 1.045 }} animate={{ scale: 1 }}
             transition={{ duration: 0.85 }} />
         </picture>
