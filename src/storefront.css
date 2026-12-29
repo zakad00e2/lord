@@ -60,6 +60,7 @@ html[lang="ar"] :is(.announcement-bar, .hero-kicker) {
   text-shadow: 0 1px 8px rgb(0 0 0 / 75%);
 }
 @media (max-width: 760px) {
+  .brand-intro-ornament { width: min(52px, 16vw); }
   .brand-intro-break { display: none; }
 }
 .site-nav[data-home="true"][data-scrolled="false"][data-menu-open="false"]:not(:has(.mobile-menu[data-open="true"])) {
