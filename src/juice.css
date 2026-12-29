@@ -383,12 +383,26 @@ img {
 }
 
 .hero-cta {
-  border: 1px solid white;
+  border: 1px solid var(--ink-white);
   padding: 15px 20px;
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
 .hero-cta::after {
   content: none;
+}
+
+.hero-cta:focus-visible {
+  background-color: var(--ink-white);
+  color: var(--ink-black);
+  outline-color: var(--ink-white);
+}
+
+@media (hover: hover) {
+  .hero-cta:hover {
+    background-color: var(--ink-white);
+    color: var(--ink-black);
+  }
 }
 
 .hero-dots {
