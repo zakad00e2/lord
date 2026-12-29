@@ -47,9 +47,15 @@ export function StoreProvider({ children }) {
     refreshCatalog().catch(() => setFailed(true));
   }, []);
 
-  if (!catalog) return <main className="page-shell" role="status">
-    {failed ? <>تعذّر تحميل المتجر. <button className="text-link" onClick={() => location.reload()}>إعادة المحاولة</button></> : 'جارٍ تحميل المتجر…'}
-  </main>;
+  if (!catalog) {
+    if (!failed) return null;
+    return (
+      <main className="page-shell" role="status">
+        تعذّر تحميل المتجر. <button className="text-link" onClick={() => location.reload()}>إعادة المحاولة</button>
+      </main>
+    );
+  }
+
   const findProduct = slug => catalog.products.find(p => p.slug === slug);
   const t = (key) => originalCopy.ar[key];
   const copy = (english, arabic) => arabic;
