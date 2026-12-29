@@ -34,7 +34,7 @@ export const products = [
 export const categories = {
   hoodies: { name: ['Hoodies', 'هوديز'], image: 1, description: ['Sculpted silhouettes and a heavyweight feel.', 'قصّات متقنة وقماش ثقيل.'] },
   sweatshirts: { name: ['Sweatshirts', 'سويت شيرت'], image: 2, description: ['Relaxed layers with a clean crew neckline.', 'قصّة مريحة وياقة دائرية بسيطة.'] },
-  pants: { name: ['Pants', 'بناطيل'], description: ['Straight-leg pants with an elastic waistband and side pockets.', 'بناطيل بقصّة مستقيمة وخصر مطاطي وجيوب جانبية.'] },
+  pants: { name: ['Pants', 'بناطيل'], description: ['Heavyweight cotton fleece pants with a soft, comfortable feel, resistant to pilling and shrinkage.', 'بنطلون بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، ضد الوبرة والانكماش.'] },
 };
 
 export const sizes = ['S', 'M', 'L', 'XL'];

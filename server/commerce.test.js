@@ -4,6 +4,7 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import express from 'express';
 import { createCommerce } from './commerce.js';
@@ -39,7 +40,7 @@ async function fixture(t, options = {}) {
     cookie = header.split(';')[0];
     return header;
   }
-  return { request, login, reopen() { api.close(); api = createCommerce(env); } };
+  return { request, login, dbPath: env.STORE_DB_PATH, reopen() { api.close(); api = createCommerce(env); } };
 }
 
 test('catalog is seeded once and hidden products stay private across restarts', async t => {
@@ -140,8 +141,11 @@ async function checkout(t) {
   const terms = await response.json();
   const sharp = (await import('sharp')).default;
   const bytes = await sharp({ create: { width: 4, height: 3, channels: 3, background: 'blue' } }).png().toBuffer();
-  const buyer = { name: 'Example', phone: '0123456789', address: 'Street', city: 'City', country: 'Country' };
-  const body = { ...input, total: terms.total, token: terms.token, buyer, image: 'data:image/png;base64,' + bytes.toString('base64') };
+  const buyer = { name: 'Example', phone: '0123456789', address: 'Street' };
+  const body = {
+    ...input, total: terms.total, token: terms.token, buyer, paymentMethod: 'palpay',
+    image: 'data:image/png;base64,' + bytes.toString('base64'),
+  };
   const submit = changes => request('/store/orders', 'POST', { ...body, ...changes });
   return { ...api, quote, submit, product, region, settings, terms, body, rule };
 }
@@ -184,17 +188,19 @@ test('reserving the final piece is atomic and rejecting restores it once', async
 
 test('quote previews, rounding, fixed discount cap, expiry and ASCII codes', async t => {
   const { request, quote, product, settings, rule, terms } = await checkout(t);
-  const { total } = terms;
-  assert.equal(total,11310);
+  assert.equal(terms.discount, 1100);
+  assert.equal(terms.total, 11300);
   assert.ok(terms.token);
   const preview = await (await quote({ regionId: '' })).json();
-  assert.equal(preview.total, 9810);
+  assert.equal(preview.total, 9800);
   assert.equal(preview.shipping, null);
   assert.equal(preview.token, null);
   assert.equal((await quote({ code: 'teſt' })).status, 400);
   assert.equal((await request('/admin/discounts/teſt', 'PUT', rule)).status, 400);
   await request('/admin/products/' + product.slug, 'PUT', { ...product, price: 10905 });
-  assert.equal((await (await quote()).json()).discount, 1091);
+  assert.equal((await (await quote()).json()).discount, 1100);
+  await request('/admin/discounts/test', 'PUT', { ...rule, value: 100 });
+  assert.equal((await (await quote()).json()).total, 1500);
   await request('/admin/discounts/test', 'PUT', { ...rule, type: 'fixed', value: 20000 });
   assert.equal((await (await quote()).json()).total, 1500);
   await request('/admin/settings', 'PUT', { ...settings, instructions: '' });
@@ -228,22 +234,31 @@ test('submit binds region, instructions, availability, price, code, cart and exp
 
 test('atomic private review, concurrent retries, restart and logout', async t => {
   const { request, login, submit, body, reopen, product } = await checkout(t);
+  for (const paymentMethod of [undefined, 'unknown']) {
+    const response = await submit({ paymentMethod });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'invalid_payment_method' });
+  }
   assert.equal((await submit({ image: 'data:image/png;base64,YWJj' })).status, 400);
   assert.equal((await submit({ buyer: {} })).status, 400);
   const [order, concurrent] = await Promise.all([submit(), submit()].map(async r => (await r).json()));
   assert.equal(order.status, 'pending');
-  assert.equal(order.id, concurrent.id);
+  assert.match(order.reference, /^\d{4}$/);
+  assert.deepEqual(order, concurrent);
   await request('/admin/products/' + product.slug, 'PUT', { ...product, active: false });
   reopen();
   const retry = await (await submit()).json();
-  assert.equal(retry.id,order.id);
+  assert.deepEqual(retry, order);
   assert.equal((await submit({ buyer: { ...body.buyer, name: 'Other' } })).status, 409);
+  assert.equal((await submit({ paymentMethod: 'jawwal-pay' })).status, 409);
   assert.equal((await request('/admin/orders')).status, 401);
   await login();
   const { orders } = await (await request('/admin/orders')).json();
   assert.equal(orders.length, 1);
+  assert.equal(orders[0].reference, order.reference);
   assert.equal(orders[0].items[0].price, 10900);
   assert.equal(orders[0].region.name, 'West');
+  assert.deepEqual(orders[0].paymentMethod, { id: 'palpay', label: 'بال باي', number: '0597986160' });
   assert.equal(orders[0].receipt, undefined);
   const path = '/admin/orders/' + order.id;
   const receipt = await request(path + '/receipt');
@@ -282,6 +297,30 @@ test('recovery returns only order identity or cancels an outstanding quote befor
   const next = await (await quote()).json();
   const saved = await (await submit({ token: next.token })).json();
   reopen();
-  assert.deepEqual(await (await recover(next.token)).json(), { id: saved.id, status: 'pending' });
-  assert.deepEqual(await (await recover(next.token)).json(), saved);
+  assert.deepEqual(await (await recover(next.token)).json(), {
+    id: saved.id, status: 'pending', reference: saved.reference,
+  });
+});
+
+test('existing orders receive unique short references on upgrade', async t => {
+  const { request, submit, quote, dbPath, reopen, login } = await checkout(t);
+  const first = await (await submit()).json();
+  const next = await (await quote()).json();
+  const second = await (await submit({ token: next.token })).json();
+  assert.notEqual(first.reference, second.reference);
+
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.exec('DROP TABLE order_references');
+  } finally {
+    db.close();
+  }
+  reopen();
+  const recovered = await (await request('/store/recover', 'POST', { token: next.token })).json();
+  assert.deepEqual(recovered, second);
+  await login();
+  const { orders } = await (await request('/admin/orders')).json();
+  assert.deepEqual(orders.map(({ id, reference }) => [id, reference]), [
+    [second.id, second.reference], [first.id, first.reference],
+  ]);
 });

@@ -1,7 +1,10 @@
+import { AnimatePresence, motion } from 'motion/react';
+import { Check, Copy } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText, pendingKey, quantityLimit, rememberSubmission, forgetSubmission } from './commerce-client.js';
 import { ImageField } from './ImageField.jsx';
+import { paymentMethods } from './payment-methods.js';
 import { photo, productPath } from './catalog.js';
 import { useStore } from './store.jsx';
 import { EmptyState, PageHeading } from './ui.jsx';
@@ -20,18 +23,22 @@ function CartContents() {
   const { copy, cart, money, setQuantity, findProduct } = useStore();
 
   return (
-    <main id="main-content" className="page-shell">
+    <main id="main-content" className="page-shell cart-page">
       <PageHeading title={copy('Your bag', 'سلة التسوّق')} />
+      <AnimatePresence mode="wait" initial={false}>
       {cart.length ? (
-        <div className="commerce-grid">
+        <motion.div className="commerce-grid" key="filled" exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
           <ul className="bag-items">
+            <AnimatePresence initial={false}>
             {cart.map(({ slug, size, quantity }) => {
               const product = findProduct(slug);
               const name = copy(...product.name);
               const change = (next) => setQuantity(slug, size, next);
 
               return (
-                <li className="bag-item" key={slug + ':' + size}>
+                <motion.li className="bag-item" key={slug + ':' + size}
+                  layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.2 }}>
                   <Link to={productPath(product)} className="bag-media"><img src={photo(product.image)} alt={name} /></Link>
                   <div className="bag-details">
                     <Link className="bag-name" to={productPath(product)}>{name}</Link>
@@ -39,20 +46,22 @@ function CartContents() {
                     <div className="bag-controls">
                       <div className="quantity" role="group" aria-label={copy('Quantity for ', 'كمية ') + name + ' ' + size}>
                         <button disabled={quantity === 1} type="button" onClick={() => change(quantity - 1)} aria-label={copy('Decrease quantity', 'تقليل الكمية')}>−</button>
-                        <output>{quantity}</output>
+                        <output aria-live="polite"><motion.span key={quantity} className="quantity-value" initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.16 }}>{quantity}</motion.span></output>
                         <button disabled={quantity >= quantityLimit(product, size)} type="button" onClick={() => change(quantity + 1)} aria-label={copy('Increase quantity', 'زيادة الكمية')}>+</button>
                       </div>
                       <button type="button" className="text-link" onClick={() => change(0)}>{copy('Remove', 'إزالة')}</button>
                     </div>
                   </div>
                   <p className="bag-price"><bdi>{money(product.price * quantity)}</bdi></p>
-                </li>
+                </motion.li>
               );
             })}
+            </AnimatePresence>
           </ul>
           <OrderSummary />
-        </div>
-      ) : <EmptyBag />}
+        </motion.div>
+      ) : <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}><EmptyBag /></motion.div>}
+      </AnimatePresence>
     </main>
   );
 }
@@ -83,12 +92,17 @@ function useQuote(request) {
     const timer = setTimeout(() => setExpired(quote), Math.max(0, Date.parse(quote.expiresAt) - Date.now()));
     return () => clearTimeout(timer);
   }, [quote]);
-  return { quote, error, expired: quote === expired, refresh: () => setRevision(n => n + 1) };
+  const displayedQuote = result.quote;
+  return {
+    quote, error, displayedQuote, displayedRegionId: result.request?.regionId,
+    expired: quote === expired, refresh: () => setRevision(n => n + 1),
+  };
 }
 
 function OrderSummary({ checkout = false, onSaved, recovered }) {
   const { cart, money, findProduct, refreshCatalog, regions, regionId, setRegionId, code, setCode } = useStore();
   const [draft, setDraft] = useState(code);
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [image, setImage] = useState('');
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(null);
@@ -102,10 +116,18 @@ function OrderSummary({ checkout = false, onSaved, recovered }) {
     return () => { mounted.current = false; };
   }, []);
   const request = useMemo(() => ({ cart, regionId, code }), [cart, regionId, code]);
-  const { quote, error, expired, refresh } = useQuote(request);
+  const { quote, error, displayedQuote, displayedRegionId, expired, refresh } = useQuote(request);
+  const showTotals = Boolean(displayedQuote && !error && !updateFailed);
+  const refreshingTotals = showTotals && (updating || !quote);
   const dirty = draft.trim() !== code;
   const locked = busy || updating || !!retry;
   const ready = quote?.token && !dirty && !expired && !updating && !updateFailed;
+  const paymentReady = ready && Boolean(paymentMethod);
+  const transferInstructions = quote?.instructions
+    ?.split(/\r?\n/)
+    .filter(line => !/^[أا]رسل\s+ال[إا]شعار[.!]?$/.test(line.trim()))
+    .join('\n')
+    .trim();
   useEffect(() => {
     if (expired) setPrevious(old => old || quote);
   }, [expired, quote]);
@@ -129,10 +151,10 @@ function OrderSummary({ checkout = false, onSaved, recovered }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || (!retry && (!ready || !image))) return;
+    if (busy || (!retry && (!paymentReady || !image))) return;
+    const { paymentMethod: selectedMethod, ...buyer } = Object.fromEntries(new FormData(event.currentTarget));
     const payload = retry || {
-      ...request, token: quote.token, total: quote.total, image,
-      buyer: Object.fromEntries(new FormData(event.currentTarget)),
+      ...request, token: quote.token, total: quote.total, image, buyer, paymentMethod: selectedMethod,
     };
     try {
       if (!rememberSubmission(localStorage, payload.token)) {
@@ -169,82 +191,145 @@ function OrderSummary({ checkout = false, onSaved, recovered }) {
     }
   }
 
-  const summary = <aside className="order-summary">
-    <h2>ملخص الطلب</h2>
+  const regionControl = <label className="delivery-region">منطقة التوصيل
+    <span className="delivery-region-control">
+      <select value={regionId} disabled={locked} onChange={e => setRegionId(e.target.value)}>
+        <option value="">اختر المنطقة</option>
+        {regions.map(r => <option key={r.id} value={r.id}>{r.name} — {money(r.fee)}</option>)}
+      </select>
+      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    </span>
+  </label>;
+
+  const summary = <aside className="order-summary" aria-labelledby="order-summary-title">
+    <div className="order-summary-heading">
+      <h2 id="order-summary-title">ملخص الطلب</h2>
+      <span role="status">{refreshingTotals ? 'جارٍ تحديث الإجمالي…' : ''}</span>
+    </div>
     {checkout && <ul className="summary-items">
-      {cart.map(({ slug, size, quantity }) => <li key={slug + ':' + size}>
-        <span>{findProduct(slug).name[1]}</span><bdi>{size} × {quantity}</bdi>
-      </li>)}
+      {cart.map(({ slug, size, quantity }) => {
+        const product = findProduct(slug);
+        return <li key={slug + ':' + size}>
+          <img className="summary-image" src={photo(product.image)} alt="" width="56" height="64" />
+          <div className="summary-item-details">
+            <p>{product.name[1]}</p>
+            <p>المقاس <bdi>{size}</bdi><span aria-hidden="true"> · </span>الكمية <bdi>{quantity}</bdi></p>
+          </div>
+          <bdi className="summary-item-price">{money(product.price * quantity)}</bdi>
+        </li>;
+      })}
     </ul>}
     <div className="store-form quote-controls">
-      <label>منطقة التوصيل
-        <select value={regionId} disabled={locked} onChange={e => setRegionId(e.target.value)}>
-          <option value="">اختر المنطقة</option>
-          {regions.map(r => <option key={r.id} value={r.id}>{r.name} — {money(r.fee)}</option>)}
-        </select>
-      </label>
+      {!checkout && regionControl}
       <div className="coupon-line">
         <input aria-label="رمز الخصم" placeholder="رمز الخصم" disabled={locked} maxLength={32} value={draft}
           onChange={e => setDraft(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); setCode(draft.trim()); } }} />
-        <button type="button" disabled={locked || (!dirty && !code)} className="text-link"
+        <button type="button" disabled={locked || (!dirty && !code)} className="coupon-action" data-remove={!dirty && Boolean(code)}
           onClick={() => { if (dirty) setCode(draft.trim()); else { setCode(''); setDraft(''); } }}>
           {dirty || !code ? 'تطبيق' : 'إزالة'}
         </button>
       </div>
     </div>
     {dirty && <p>طبّق الرمز أو امسحه للمتابعة.</p>}
-    {updating ? <p role="status">جارٍ تحديث التفاصيل…</p>
+    {updating && !showTotals ? <p role="status">جارٍ تحديث التفاصيل…</p>
       : updateFailed ? <p role="alert">تعذّر تحديث التفاصيل. <button type="button" className="text-link" onClick={renew}>إعادة المحاولة</button></p>
       : error ? <p role="alert">{errorText(error)} <button type="button" onClick={renew} className="text-link">تحديث السلة</button></p>
-      : !quote ? <p role="status">جارٍ حساب الإجمالي…</p>
+      : !showTotals ? <p role="status">جارٍ حساب الإجمالي…</p>
       : <>
-        <dl className="totals" aria-live="polite">
-          <div><dt>المجموع الفرعي</dt><dd><bdi>{money(quote.subtotal)}</bdi></dd></div>
-          <div><dt>الخصم <bdi>{quote.code}</bdi></dt><dd><bdi>{money(-quote.discount || 0)}</bdi></dd></div>
-          <div><dt>التوصيل</dt><dd><bdi>{quote.shipping == null ? 'حسب المنطقة' : money(quote.shipping)}</bdi></dd></div>
-          <div><dt>{regionId ? 'الإجمالي' : 'الإجمالي قبل التوصيل'}</dt><dd><bdi>{money(quote.total)}</bdi></dd></div>
+        <dl className="totals" aria-live="polite" aria-busy={refreshingTotals}>
+          <div><dt>المجموع الفرعي</dt><dd><bdi>{money(displayedQuote.subtotal)}</bdi></dd></div>
+          {(!checkout || displayedQuote.code || displayedQuote.discount > 0) && <div><dt>الخصم <bdi>{displayedQuote.code}</bdi></dt><dd><bdi>{money(-displayedQuote.discount || 0)}</bdi></dd></div>}
+          <div><dt>التوصيل</dt><dd><bdi>{displayedQuote.shipping == null ? 'حسب المنطقة' : money(displayedQuote.shipping)}</bdi></dd></div>
+          <div><dt>{displayedRegionId ? 'الإجمالي' : 'الإجمالي قبل التوصيل'}</dt><dd><bdi>{money(displayedQuote.total)}</bdi></dd></div>
         </dl>
-        {!locked && (!regions.length || !quote.instructions ? <p>استقبال الطلبات غير متاح حاليًا.</p>
-          : !regionId ? <p>اختر المنطقة لحساب التوصيل.</p>
-          : !quote.total ? <p>يتطلب التحويل مبلغًا أكبر من صفر. تواصل مع المتجر.</p>
-          : expired ? <p>انتهت صلاحية المبلغ. إذا حوّلت المبلغ، تواصل مع المتجر قبل أي تحويل آخر. <button type="button" className="text-link" onClick={renew}>تحديث الإجمالي</button></p>
-          : ready && !checkout && <Link to="/checkout" className="action full">إتمام الطلب</Link>)}
+        {!locked && (!regions.length || !displayedQuote.instructions ? <p>استقبال الطلبات غير متاح حاليًا.</p>
+          : !displayedRegionId ? <p>اختر المنطقة لحساب التوصيل.</p>
+          : !displayedQuote.total ? <p>يتطلب التحويل مبلغًا أكبر من صفر. تواصل مع المتجر.</p>
+          : expired && <p>انتهت صلاحية المبلغ. إذا حوّلت المبلغ، تواصل مع المتجر قبل أي تحويل آخر. <button type="button" className="text-link" onClick={renew}>تحديث الإجمالي</button></p>)}
       </>}
-    {!checkout && !ready && <button className="action full" disabled>إتمام الطلب</button>}
+    {!checkout && (ready && !locked && regions.length > 0 && quote.instructions && regionId && quote.total
+      ? <Link to="/checkout" className="action full">إتمام الطلب</Link>
+      : <button type="button" className="action full" disabled>إتمام الطلب</button>)}
   </aside>;
 
   if (!checkout) return summary;
-  return <form className="commerce-grid checkout-grid" onSubmit={submit}>
-    <fieldset className="store-form buyer" disabled={locked}>
-      <h2>التواصل والتوصيل</h2>
-      <label>الاسم الكامل<input name="name" autoComplete="name" maxLength={254} required /></label>
-      <label>رقم الهاتف<input name="phone" type="tel" autoComplete="tel" maxLength={254} required /></label>
-      <label>عنوان التوصيل<input name="address" autoComplete="street-address" maxLength={1000} required /></label>
-      <div className="field-pair">
-        <label>المدينة<input name="city" autoComplete="address-level2" maxLength={254} required /></label>
-        <label>البلد<input name="country" autoComplete="country-name" maxLength={254} required /></label>
-      </div>
-      <label>البريد الإلكتروني (اختياري)<input name="email" type="email" autoComplete="email" maxLength={254} /></label>
-    </fieldset>
-    <div className="store-form payment">
-      {stale && <p role="alert">
+  return <form className="checkout-grid" onSubmit={submit}>
+    <section className="checkout-delivery" aria-labelledby="checkout-delivery-title">
+      <h2 id="checkout-delivery-title">بيانات التوصيل</h2>
+      <fieldset className="store-form buyer" aria-labelledby="checkout-delivery-title" disabled={locked}>
+        {regionControl}
+        <div className="field-pair">
+          <label>الاسم الكامل<input name="name" autoComplete="name" maxLength={254} required /></label>
+          <label>رقم الهاتف<input name="phone" type="tel" autoComplete="tel" maxLength={254} required /></label>
+        </div>
+        <label>عنوان التوصيل<input name="address" autoComplete="street-address" maxLength={1000} required /></label>
+      </fieldset>
+    </section>
+    {summary}
+    <section className="store-form payment" aria-labelledby="checkout-payment-title">
+      <h2 id="checkout-payment-title">التحويل وإشعار الدفع</h2>
+      <fieldset className="payment-methods" disabled={locked}>
+        <legend>طريقة الدفع</legend>
+        {paymentMethods.map(({ id, label, number }) => (
+          <label className="payment-method" key={id}>
+            <input type="radio" name="paymentMethod" value={id} required
+              checked={paymentMethod === id} onChange={() => setPaymentMethod(id)} />
+            <span>{label}</span>
+            <bdi dir="ltr">{number}</bdi>
+          </label>
+        ))}
+      </fieldset>
+      {stale && <p className="checkout-message" role="alert">
         {changed ? 'تغيّر المبلغ أو رسوم التوصيل أو تعليمات التحويل.' : recovered ? 'لم يُحفظ الطلب السابق.' : 'تغيّرت تفاصيل الطلب أو انتهت صلاحية المبلغ.'}
         {' '}راجع الملخص المحدّث وتواصل مع المتجر قبل أي تحويل آخر.
       </p>}
-      {summary}
-      {ready && !locked && <>
-        <h2>{stale ? 'الإجمالي المحدّث' : 'حوّل'} <bdi>{money(quote.total)}</bdi></h2>
-        <p className="transfer-copy" dir="auto">{quote.instructions}</p>
-        <p>أرسل الإشعار قبل <bdi>{new Date(quote.expiresAt).toLocaleTimeString('ar', { hour:'numeric', minute:'2-digit' })}</bdi>. نراجع وصول الحوالة قبل تأكيد الطلب.</p>
-      </>}
-      <ImageField label="إشعار التحويل" image={image} onChange={setImage} disabled={!ready || locked} />
-      {problem && <p role="alert">{problem}</p>}
-      <button className="action full" disabled={busy || (!retry && (!ready || !image))}>
-        {busy ? 'جارٍ الإرسال…' : retry ? 'إعادة إرسال الطلب نفسه' : 'إرسال الطلب للمراجعة'}
+      {ready && !locked && <div className="checkout-transfer">
+        <p>{stale ? 'الإجمالي المحدّث' : 'المبلغ المطلوب تحويله'} <strong><bdi>{money(quote.total)}</bdi></strong></p>
+        {transferInstructions && <p className="transfer-copy" dir="auto">{transferInstructions}</p>}
+        <p className="checkout-payment-note">نراجع وصول الحوالة قبل تأكيد الطلب.</p>
+      </div>}
+      <ImageField label="إشعار التحويل" image={image} onChange={setImage} disabled={!paymentReady || locked} />
+      {problem && <p className="checkout-message" role="alert">{problem}</p>}
+      <button type="submit" className="action full checkout-submit" aria-busy={busy} disabled={busy || (!retry && (!paymentReady || !image))}>
+        {busy && <span className="checkout-spinner" aria-hidden="true" />}
+        <span>{busy ? 'جارٍ الإرسال…' : retry ? 'إعادة إرسال الطلب نفسه' : 'إرسال الطلب للمراجعة'}</span>
       </button>
-    </div>
+    </section>
   </form>;
+}
+
+function OrderReference({ reference }) {
+  const field = useRef(null);
+  const [message, setMessage] = useState('');
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef(null);
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+
+  async function copyReference() {
+    try {
+      await navigator.clipboard.writeText(reference);
+      setMessage('تم نسخ رقم الطلب.');
+      setCopied(true);
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => { setCopied(false); setMessage(''); }, 2000);
+    } catch {
+      clearTimeout(copyTimer.current);
+      setCopied(false);
+      field.current?.focus();
+      field.current?.select();
+      setMessage('تم تحديد الرقم. انسخه يدويًا.');
+    }
+  }
+
+  return <div className="order-reference">
+    <label htmlFor="order-reference">رقم الطلب</label>
+    <div className="order-reference-controls">
+      <input ref={field} id="order-reference" readOnly dir="ltr" size={Math.max(5, reference.length)} value={reference} />
+      <button type="button" className="copy-reference" onClick={copyReference}><span aria-hidden="true" key={copied ? 'copied' : 'copy'} className="copy-reference-icon">{copied ? <Check size={15} /> : <Copy size={15} />}</span>{copied ? 'تم النسخ' : 'نسخ الرقم'}</button>
+    </div>
+    <p role="status">{message}</p>
+  </div>;
 }
 
 export function Checkout() {
@@ -271,15 +356,18 @@ export function Checkout() {
     return () => { active = false; };
   }, [pending]);
 
-  if (recovering) return <main className="page-shell" role="status">
+  if (recovering) return <main id="main-content" className="page-shell checkout-page" role="status">
     {failed ? <>تعذّر التحقق من الطلب السابق. لا تحوّل مرة أخرى. <button className="text-link" onClick={() => location.reload()}>إعادة المحاولة</button></> : 'جارٍ التحقق من الطلب السابق…'}
   </main>;
-  return <main id="main-content" className="page-shell">
-    <PageHeading title="إتمام الطلب" />
-    {placed ? <EmptyState title={{ pending:'طلبك قيد المراجعة', confirmed:'تم تأكيد الدفع', rejected:'رُفض إشعار التحويل' }[placed.status]}
-      description={<>احتفظ برقم طلبك <bdi>{placed.id}</bdi></>}>
+  return <main id="main-content" className="page-shell checkout-page">
+    <div className="checkout-heading">
+      <PageHeading title="إتمام الطلب" />
+      {!placed && started && <Link to="/cart" className="text-link">العودة إلى السلة</Link>}
+    </div>
+    {placed ? <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}><EmptyState title={{ pending:'طلبك قيد المراجعة', confirmed:'تم تأكيد الدفع', rejected:'رُفض إشعار التحويل' }[placed.status]}>
+      <OrderReference reference={placed.reference ?? placed.id} />
       <Link to="/shop" className="action">العودة للمتجر</Link>
-    </EmptyState> : started ? <OrderSummary checkout recovered={!!pending} onSaved={result => { setPlaced(result); clearCart(); }} /> : <EmptyBag />}
+    </EmptyState></motion.div> : started ? <OrderSummary checkout recovered={!!pending} onSaved={result => { setPlaced(result); clearCart(); }} /> : <EmptyBag />}
   </main>;
 }
 

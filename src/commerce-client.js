@@ -29,7 +29,7 @@ export async function api(path, method = 'GET', data) {
   return result;
 }
 
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'ILS' });
+const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'ILS', minimumFractionDigits: 0 });
 export const money = amount => currency.format(amount / 100);
 
 export function errorText(error) {
@@ -40,6 +40,7 @@ export function errorText(error) {
     insufficient_stock: 'الكمية المطلوبة لم تعد متوفرة. حدّث السلة لمراجعة الكمية المتاحة.',
     stock_changed: 'تغيّر المخزون أثناء التعديل. أغلق نافذة المنتج وافتحه مجددًا لتحميل الكمية الحالية.',
     invalid_region: 'هذه المنطقة غير متاحة الآن. اختر منطقة أخرى.',
+    invalid_payment_method: 'اختر إحدى طرق الدفع المتاحة.',
     invalid_code: 'رمز الخصم غير صالح أو منتهي الصلاحية.',
     already_reviewed: 'سبق أن تمت مراجعة الطلب. حدّث قائمة الطلبات.',
     invalid_input: 'تحقق من الحقول وصلاحية الصورة ثم حاول مجددًا.',

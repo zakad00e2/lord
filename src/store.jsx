@@ -54,13 +54,14 @@ export function StoreProvider({ children }) {
   const t = (key) => originalCopy.ar[key];
   const copy = (english, arabic) => arabic;
 
-  function addItem(slug, size) {
+  function addItem(slug, size, quantity = 1) {
     const limit = quantityLimit(findProduct(slug), size);
-    if (!limit || (cart.find(item => item.slug === slug && item.size === size)?.quantity ?? 0) >= limit) return false;
+    const existingQuantity = cart.find(item => item.slug === slug && item.size === size)?.quantity ?? 0;
+    if (!Number.isInteger(quantity) || quantity < 1 || existingQuantity + quantity > limit) return false;
     setCart((items) => {
       const existing = items.find((item) => item.slug === slug && item.size === size);
-      if (!existing) return [...items, { slug, size, quantity: 1 }];
-      return items.map((item) => item === existing ? { ...item, quantity: Math.min(limit, item.quantity + 1) } : item);
+      if (!existing) return [...items, { slug, size, quantity }];
+      return items.map((item) => item === existing ? { ...item, quantity: Math.min(limit, item.quantity + quantity) } : item);
     });
     return true;
   }

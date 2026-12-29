@@ -1,12 +1,12 @@
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Wordmark } from './ui.jsx';
+import { Chevron, Wordmark } from './ui.jsx';
 import { useStore } from './store.jsx';
 
 const primaryLinks = [
   ['navHome', '/'],
   ['navProducts', '/shop'],
-  ['navBrand', '/about'],
 ];
 
 const megaMenus = {
@@ -19,34 +19,45 @@ const megaMenus = {
       ['بناطيل', '/shop/pants'],
     ],
     features: [
-      ['هوديز', '/shop/hoodies', '/assets/grey-hoodie.png'],
-      ['سويت شيرت', '/shop/sweatshirts', '/assets/black-sweatshirt.png'],
-    ],
-  },
-  navBrand: {
-    heading: 'البراند',
-    links: [
-      ['قصتنا', '/about'],
-    ],
-    features: [
-      ['قصتنا', '/about', '/assets/lord-hero-4k.webp'],
+      ['هوديز', '/shop/hoodies', '/assets/menu-grey-hoodie.png'],
+      ['سويت شيرت', '/shop/sweatshirts', '/assets/menu-black-sweatshirt.png'],
     ],
   },
 };
 
 const footerGroups = [
-  ['colSupport', [
+  ['colCategories', [
+    ['linkAllProducts', '/shop'],
+    ['catHoodies', '/shop/hoodies'],
+    ['catSweatshirts', '/shop/sweatshirts'],
+    ['catPants', '/shop/pants'],
+  ]],
+  ['colContact', [
     ['linkContact', '/support/contact'],
-    ['linkShipping', '/support/shipping'],
-    ['linkReturns', '/support/returns'],
-    ['linkSizeGuide', '/support/size-guide'],
+    ['linkInstagram', 'https://www.instagram.com/lord_gza/'],
+    ['linkWhatsApp', 'https://wa.me/972597986160'],
   ]],
 ];
+
+function MobileSubmenu({ id, title, links, closeMenu }) {
+  const [open, setOpen] = useState(false);
+  return <div className="mobile-submenu">
+    <button type="button" className="mobile-menu-item" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}>
+      {title}<span className="mobile-submenu-icon" aria-hidden="true"><Chevron /></span>
+    </button>
+    <div id={id} className="mobile-submenu-panel" data-open={open} inert={!open}>
+      <div><div className="mobile-submenu-links">{links.map(([label, path]) =>
+        <NavLink key={path} end to={path} onClick={closeMenu}>{label}</NavLink>)}</div></div>
+    </div>
+  </div>;
+}
 
 function Header() {
   const { t, copy, count } = useStore();
   const location = useLocation();
-  const menu = useRef(null);
+  const reduceMotion = useReducedMotion();
+  const menuTrigger = useRef(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(null);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 4);
 
@@ -60,7 +71,7 @@ function Header() {
   }, []);
 
   useEffect(() => {
-    if (menu.current) menu.current.open = false;
+    setMobileMenuOpen(false);
     setOpenMenu(null);
   }, [location.key]);
 
@@ -68,27 +79,36 @@ function Header() {
     function closeOnEscape(event) {
       if (event.key === 'Escape') {
         setOpenMenu(null);
-        if (menu.current) menu.current.open = false;
+        closeMobileMenu();
       }
     }
+    const mobile = window.matchMedia('(max-width: 760px)');
+    function closeOnDesktop() {
+      if (!mobile.matches) setMobileMenuOpen(false);
+    }
     document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, []);
+    mobile.addEventListener('change', closeOnDesktop);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      mobile.removeEventListener('change', closeOnDesktop);
+    };
+  }, [mobileMenuOpen]);
 
-  const primaryItems = primaryLinks.map(([key, path]) => (
-    <NavLink end to={path} key={path} className="hover-line" onClick={() => {
-      if (menu.current) menu.current.open = false;
-    }}>
-      {t(key)}
-    </NavLink>
-  ));
+  function closeMobileMenu() {
+    if (!mobileMenuOpen) return;
+    setMobileMenuOpen(false);
+    menuTrigger.current?.focus();
+  }
 
   return (
     <>
       <a className="skip-link" href="#main-content">{copy('Skip to content', 'تجاوز إلى المحتوى')}</a>
       <header className="site-nav" data-home={location.pathname === '/'} data-scrolled={scrolled}
         data-menu-open={Boolean(openMenu)} onMouseLeave={() => setOpenMenu(null)} onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(null);
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setOpenMenu(null);
+          if (event.relatedTarget) setMobileMenuOpen(false);
+        }
       }}>
         <nav className="nav-left" aria-label={copy('Primary', 'التنقل الرئيسي')}>
           {primaryLinks.map(([key, path]) => (
@@ -107,29 +127,24 @@ function Header() {
             </div>
           ))}
         </nav>
-        <details className="mobile-menu" ref={menu}>
-          <summary className="mobile-menu-trigger" aria-label={t('navMenu')}>
+        <div className="mobile-menu" data-open={mobileMenuOpen}>
+          <button type="button" ref={menuTrigger} className="mobile-menu-trigger"
+            aria-label={mobileMenuOpen ? 'إغلاق القائمة' : t('navMenu')}
+            aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation"
+            onClick={() => setMobileMenuOpen(value => !value)}>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M3 8h18M3 16h18" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              <path className="mobile-menu-line mobile-menu-line-top" d="M5 8h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              <path className="mobile-menu-line mobile-menu-line-bottom" d="M5 16h14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
-          </summary>
-          <nav className="mobile-menu-panel" aria-label={copy('Primary', 'التنقل الرئيسي')}>
-            {primaryItems}
-            <details className="mobile-submenu">
-              <summary>التصنيفات</summary>
-              {megaMenus.navProducts.links.map(([label, path]) => (
-                <Link key={path} to={path} onClick={() => { menu.current.open = false; }}>{label}</Link>
-              ))}
-            </details>
-            <details className="mobile-submenu">
-              <summary>عن البراند</summary>
-              {megaMenus.navBrand.links.map(([label, path]) => (
-                <Link key={path} to={path} onClick={() => { menu.current.open = false; }}>{label}</Link>
-              ))}
-            </details>
-            <Link to="/account" className="mobile-account">{t('navLogin')}</Link>
-          </nav>
-        </details>
+          </button>
+          <motion.nav id="mobile-navigation" className="mobile-menu-panel" inert={!mobileMenuOpen} aria-label={copy('Primary', 'التنقل الرئيسي')} data-lenis-prevent
+            initial={false} animate={{ opacity: mobileMenuOpen ? 1 : 0, y: mobileMenuOpen ? 0 : -8 }}
+            transition={{ duration: reduceMotion ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}>
+            <NavLink end to="/" className="mobile-menu-item" onClick={closeMobileMenu}>{t('navHome')}</NavLink>
+            <MobileSubmenu key={location.key} id="mobile-categories" title={t('navProducts')}
+              links={megaMenus.navProducts.links} closeMenu={closeMobileMenu} />
+          </motion.nav>
+        </div>
         <div className="nav-center">
           <Link to="/" aria-label={copy('LORD home', 'لورد، الصفحة الرئيسية')}><Wordmark className="nav-wordmark" /></Link>
         </div>
@@ -139,12 +154,19 @@ function Header() {
             <svg className="nav-cart-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M5 8h14l1 12H4L5 8Zm4 0V6a3 3 0 0 1 6 0v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <bdi className="nav-cart-count">{count}</bdi>
+            <AnimatePresence initial={false}>
+              {count > 0 && <motion.bdi key={count} className="nav-cart-count"
+                initial={{ scale: 0.72, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.85, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 450, damping: 20 }}>{count}</motion.bdi>}
+            </AnimatePresence>
           </Link>
         </div>
         {Object.entries(megaMenus).map(([key, content]) => (
-          <div className="mega-menu" id={`mega-${key}`} key={key}
-            data-open={openMenu === key} inert={openMenu !== key}>
+          <motion.div className="mega-menu" id={`mega-${key}`} key={key}
+            data-open={openMenu === key} inert={openMenu !== key} initial={false}
+            animate={{ opacity: openMenu === key ? 1 : 0, y: openMenu === key ? 0 : -8, scaleY: openMenu === key ? 1 : 0.98 }}
+            style={{ transformOrigin: 'top center' }}
+            transition={{ duration: openMenu === key ? 0.24 : 0.16, ease: 'easeOut' }}>
             <div className="mega-menu-content">
               <div className="mega-menu-links">
                 <p>{content.heading}</p>
@@ -161,35 +183,28 @@ function Header() {
                 ))}
               </div>
             </div>
-          </div>
+          </motion.div>
         ))}
       </header>
       <div className="mega-backdrop" data-open={Boolean(openMenu)} aria-hidden="true"
         onMouseEnter={() => setOpenMenu(null)} />
+      <div className="mobile-menu-backdrop" data-open={mobileMenuOpen} aria-hidden="true"
+        data-lenis-prevent onClick={closeMobileMenu} />
     </>
   );
 }
 
 function Footer() {
   const { t, copy } = useStore();
-  const [newsletterMessage, setNewsletterMessage] = useState(false);
   return (
     <footer id="footer" className="site-footer">
       <div className="footer-top">
-        <div className="footer-newsletter">
-          <label htmlFor="newsletter-email" className="newsletter-label">{t('newsletterTitle')}</label>
-          <form className="newsletter-form" onSubmit={(event) => {
-            event.preventDefault();
-            setNewsletterMessage(true);
-          }}>
-            <input id="newsletter-email" type="email" className="newsletter-input" autoComplete="email"
-              placeholder={t('newsletterPlaceholder')} onChange={() => setNewsletterMessage(false)} required />
-            <button type="submit" className="newsletter-submit" aria-label={copy('Subscribe', 'اشتراك')}>→</button>
-          </form>
-          <p className="newsletter-note" role="status">
-            {newsletterMessage
-              ? copy('Newsletter signup is unavailable in this preview.', 'الاشتراك بالنشرة غير متاح في النسخة التجريبية.')
-              : <>{t('newsletterNote')} <Link to="/legal/privacy">{t('privacyPolicy')}</Link>.</>}
+        <div className="footer-brand">
+          <Link to="/" className="footer-brand-link" aria-label={copy('LORD home', 'لورد، الصفحة الرئيسية')}>
+            <Wordmark className="footer-brand-wordmark" />
+          </Link>
+          <p className="footer-brand-description">
+            {copy('LORD creates clothing with a distinctive character, made for everyday presence.', 'لورد تصنع ملابس بطابع مميز، لحضور يرافقك كل يوم.')}
           </p>
         </div>
         <div className="footer-columns">
@@ -213,7 +228,9 @@ function FooterGroup({ label, links }) {
       <div className="footer-col-title">{t(label)}</div>
       <ul className="footer-links">
         {links.map(([key, path]) => (
-          <li key={path}><Link to={path} className="hover-line">{key ? t(key) : copy('Social channels', 'حسابات التواصل')}</Link></li>
+          <li key={path}>{path.startsWith('https://')
+            ? <a href={path} className="hover-line" target="_blank" rel="noopener noreferrer">{t(key)}</a>
+            : <Link to={path} className="hover-line">{key ? t(key) : copy('Social channels', 'حسابات التواصل')}</Link>}</li>
         ))}
       </ul>
     </div>
@@ -222,6 +239,28 @@ function FooterGroup({ label, links }) {
 
 export function Layout() {
   const { pathname } = useLocation();
+  const [opening, setOpening] = useState(() =>
+    pathname === '/' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches);
+  const showOpening = opening && pathname === '/';
+
+  useEffect(() => {
+    if (!showOpening) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function finishIfReduced() {
+      if (reducedMotion.matches) setOpening(false);
+    }
+    function skipOnEscape(event) {
+      if (event.key === 'Escape') setOpening(false);
+    }
+    finishIfReduced();
+    reducedMotion.addEventListener('change', finishIfReduced);
+    window.addEventListener('keydown', skipOnEscape);
+    return () => {
+      reducedMotion.removeEventListener('change', finishIfReduced);
+      window.removeEventListener('keydown', skipOnEscape);
+    };
+  }, [showOpening]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -234,9 +273,19 @@ export function Layout() {
 
   return (
     <>
-      <Header />
-      <Outlet />
-      <Footer />
+      {showOpening && (
+        <div className="store-opening" aria-hidden="true" data-lenis-prevent
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) setOpening(false);
+          }}>
+          <Wordmark className="store-opening-logo" />
+        </div>
+      )}
+      <div className="store-shell" inert={showOpening}>
+        <Header />
+        <Outlet />
+        <Footer />
+      </div>
     </>
   );
 }

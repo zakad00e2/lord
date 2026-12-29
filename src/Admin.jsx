@@ -8,7 +8,7 @@ import './admin.css';
 const sections = {
   products: { title: 'المنتجات', add: 'إضافة منتج', edit: 'تعديل المنتج', Editor: ProductEditor, key: 'slug', columns: ['المنتج', 'المقاسات', 'السعر', 'الحالة'] },
   discounts: { title: 'الخصومات', add: 'إضافة رمز', edit: 'تعديل الخصم', Editor: DiscountEditor, key: 'code', columns: ['الرمز', 'ينتهي في', 'الخصم', 'الحالة'] },
-  orders: { title: 'الطلبات', edit: 'مراجعة الطلب', Editor: Review, key: 'id', columns: ['العميل ورقم الطلب', 'التاريخ', 'الإجمالي', 'الدفع'] },
+  orders: { title: 'الطلبات', edit: 'مراجعة الطلب', Editor: Review, key: 'id', columns: ['العميل ورقم الطلب', 'التاريخ', 'الإجمالي', 'طريقة الدفع', 'حالة الدفع', 'حالة التوصيل'] },
   settings: { title: 'الإعدادات' },
 };
 
@@ -43,10 +43,12 @@ function Row({ section, item }) {
     </>;
   }
   return <>
-    <span>{item.buyer.name}<small><bdi>{item.id}</bdi></small></span>
+    <span>{item.buyer.name}<small><bdi>{item.reference ?? item.id}</bdi></small></span>
     <span>{dateText(item.createdAt)}</span>
     <bdi>{money(item.total)}</bdi>
+    <span>{item.paymentMethod?.label || 'غير محددة'}</span>
     <Status active={item.status === 'pending'}>{statuses[item.status]}</Status>
+    <span>{item.status === 'confirmed' ? 'بانتظار التوصيل' : '—'}</span>
   </>;
 }
 
@@ -158,7 +160,7 @@ export function Admin() {
   }
 
   const visible = data[section]?.filter(row => {
-    const values = [row.name, row.color, categories[row.category]?.name, row.code, row.id, row.buyer?.name, row.buyer?.phone];
+    const values = [row.name, row.color, categories[row.category]?.name, row.code, row.id, row.reference, row.buyer?.name, row.buyer?.phone];
     return values.flat().join(' ').toLowerCase().includes(query.toLowerCase().trim());
   });
   function open(item) {
@@ -193,8 +195,8 @@ export function Admin() {
             placeholder={{ products:'ابحث بالاسم أو اللون أو القسم', discounts:'ابحث برمز الخصم', orders:'ابحث بالاسم أو الهاتف أو رقم الطلب' }[section]} />
           <span>{visible.length} / {data[section].length}</span>
         </div>
-        <div className="admin-row headings">{columns.map(text => <span key={text}>{text}</span>)}</div>
-        {visible.map(row => <button className="admin-row" key={row[key]} onClick={() => open(row)} disabled={busy}>
+        <div className={`admin-row headings ${section === 'orders' ? 'order-row' : ''}`}>{columns.map(text => <span key={text}>{text}</span>)}</div>
+        {visible.map(row => <button className={`admin-row ${section === 'orders' ? 'order-row' : ''}`} key={row[key]} onClick={() => open(row)} disabled={busy}>
           <Row item={row} section={section} />
           <span className="row-link">{section === 'orders' ? 'عرض' : 'تعديل'}</span>
         </button>)}

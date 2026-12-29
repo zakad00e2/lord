@@ -5,13 +5,6 @@ import { useStore } from './store.jsx';
 import { PageHeading, PolicyContent } from './ui.jsx';
 
 const stories = {
-  story: {
-    title: ['Streetwear is a statement of being.', 'أزياء الشارع تعبير عن الحضور.'], image: 14,
-    paragraphs: [
-      ['LORD is a streetwear collection built around hoodies, sweatshirts and embroidery.', 'لورد تشكيلة أزياء شارع تتمحور حول الهوديز والسويت شيرت والتطريز.'],
-      ['The collection moves between charcoal, black, grey and cream. The silhouette and the way each layer falls give every piece its distinct look.', 'تتنقّل التشكيلة بين الفحمي والأسود والرمادي والكريمي. شكل القصّة وانسدال القماش يعطيان كل قطعة طابعها.'],
-    ],
-  },
   craftsmanship: {
     title: ['Details in the stitch.', 'التفاصيل في الغرزة.'], image: 13,
     paragraphs: [['Look closely at the embroidery, seams and textured fabric featured in the LORD campaign.', 'عن قرب، تبرز تفاصيل التطريز والدرزات وملمس القماش في صور حملة لورد.']],
@@ -31,7 +24,7 @@ const stories = {
 };
 
 export function About() {
-  const { section = 'story' } = useParams();
+  const { section } = useParams();
   const { copy, t } = useStore();
   const story = Object.hasOwn(stories, section) ? stories[section] : null;
   if (!story) return <NotFound />;
@@ -47,7 +40,6 @@ export function About() {
         </div>
       </div>
       <nav className="editorial-links" aria-label={copy('About LORD', 'عن لورد')}>
-        <Link to="/about">{t('linkStory')}</Link>
         <Link to="/about/craftsmanship">{t('linkCraft')}</Link>
         <Link to="/about/sustainability">{t('linkSustainability')}</Link>
         <Link to="/about/careers">{t('linkCareers')}</Link>

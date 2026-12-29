@@ -137,6 +137,7 @@ body:has(.admin dialog[open]) { overflow: hidden; }
   .admin button { transition: background-color .16s; }
   @keyframes enter-drawer { from { transform: translateX(-40px); opacity: .6; } }
 }
+.workspace .admin-row.order-row { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1.25fr) minmax(0, .7fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, 1.1fr) auto; }
 @media (max-width: 1000px) {
   .workspace { display: block; }
   .workspace aside { position: static; height: auto; display: grid; grid-template-columns: 1fr auto; padding: 12px 4vw; gap: 8px; align-items: center; }
@@ -151,7 +152,7 @@ body:has(.admin dialog[open]) { overflow: hidden; }
   .login-photo { grid-row: 1; height: 32svh; }
   .login .admin-mark { width: 149px; margin-bottom: 0; }
   .workspace .headings { display: none; }
-  .workspace .admin-row { grid-template-columns: 1fr auto; gap: 6px; font-size: 15px; }
+  .workspace .admin-row, .workspace .admin-row.order-row { grid-template-columns: 1fr auto; gap: 6px; font-size: 15px; }
   .workspace .admin-row > :first-child { grid-column: 1/-1; }
   .admin-row > :nth-child(3) { justify-self: end; }
   .workspace .admin-row > :nth-child(2) { color: var(--muted); font-size: 14px; }

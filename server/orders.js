@@ -1,10 +1,21 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { json } from 'express';
 import { sanitizeImage } from './images.js';
+import { paymentMethods } from '../src/payment-methods.js';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const quoteFingerprint = terms => digest({ terms, paymentMethods });
 const conflict = res => res.status(409).json({ error: 'stale_quote' });
 const invalid = (res, error = 'invalid_input') => res.status(400).json({ error });
+const orderIdentity = ({ id, status, number }) => ({ id, status, reference: String(number).padStart(4, '0') });
+
+function calculateDiscount(subtotal, rule) {
+  if (rule?.type !== 'percent') return Math.min(subtotal, rule?.value ?? 0);
+  if (rule.value === 100) return subtotal;
+  // Round to whole shekels, then convert back to minor units for checkout.
+  const shekels = Math.round(subtotal * rule.value / 10_000);
+  return Math.min(subtotal, shekels * 100);
+}
 
 function calculate({ cart, regionId = '', code = '' }, catalog) {
   if (!Array.isArray(cart) || !cart.length || cart.length > 200) return { error: 'invalid_cart' };
@@ -29,8 +40,7 @@ function calculate({ cart, regionId = '', code = '' }, catalog) {
   const discountRule = code ? catalog.discounts.find(d => d.code === code.toUpperCase() && d.active
     && (!d.expiresAt || Date.parse(d.expiresAt) > Date.now())) : null;
   if (discountRule === undefined) return { error: 'invalid_code' };
-  const discount = discountRule?.type === 'percent' ? Math.round(subtotal * discountRule.value / 100)
-    : Math.min(subtotal, discountRule?.value ?? 0);
+  const discount = calculateDiscount(subtotal, discountRule);
   const shipping = region?.fee ?? null;
   const total = subtotal - discount + (shipping ?? 0);
   return { items, region, code: code.toUpperCase(), discountRule, instructions: catalog.instructions,
@@ -39,10 +49,15 @@ function calculate({ cart, regionId = '', code = '' }, catalog) {
 
 function readBuyer(input) {
   const buyer = {};
-  for (const key of ['name', 'phone', 'address', 'city', 'country', 'email']) {
-    const value = key === 'email' ? (input?.email ?? '') : input?.[key];
-    if (typeof value !== 'string' || value.length > (key === 'address' ? 1000 : 254)
-        || (key !== 'email' && !value.trim())) return null;
+  for (const key of ['name', 'phone', 'address']) {
+    const value = input?.[key];
+    if (typeof value !== 'string' || value.length > (key === 'address' ? 1000 : 254) || !value.trim()) return null;
+    buyer[key] = value.trim();
+  }
+  // Keep the normalized shape for clients that retry orders with the older fields.
+  for (const key of ['city', 'country', 'email']) {
+    const value = input?.[key] ?? '';
+    if (typeof value !== 'string' || value.length > 254) return null;
     buyer[key] = value.trim();
   }
   if (buyer.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email)) return null;
@@ -59,7 +74,21 @@ export function registerOrders(router, { db, transaction, catalog, getProduct, s
       id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, fingerprint TEXT NOT NULL,
       snapshot TEXT NOT NULL, receipt BLOB NOT NULL, status TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS order_references (
+      number INTEGER PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id)
+    );
+    INSERT INTO order_references (order_id)
+      SELECT id FROM orders WHERE NOT EXISTS (
+        SELECT 1 FROM order_references WHERE order_id = orders.id
+      ) ORDER BY orders.rowid;
   `);
+  const findOrder = db.prepare(`
+    SELECT orders.id, orders.status, orders.fingerprint, order_references.number
+    FROM orders JOIN order_references ON order_references.order_id = orders.id
+    WHERE orders.token = ?
+  `);
+  const addReference = db.prepare('INSERT INTO order_references (order_id) VALUES (?)');
+
   router.post('/store/quote', limit(300), json(), (req, res) => {
     const terms = calculate(req.body || {}, catalog(true));
     if (terms.error) return invalid(res, terms.error);
@@ -70,7 +99,7 @@ export function registerOrders(router, { db, transaction, catalog, getProduct, s
       const expiry = Date.now() + 30 * 60_000;
       expiresAt = new Date(expiry).toISOString();
       db.prepare('DELETE FROM quotes WHERE expiry <= ?').run(Date.now());
-      db.prepare('INSERT INTO quotes VALUES (?,?,?)').run(digest(token), digest(terms), expiry);
+      db.prepare('INSERT INTO quotes VALUES (?,?,?)').run(digest(token), quoteFingerprint(terms), expiry);
     }
     res.json({ subtotal, discount, shipping, total, instructions, code, token, expiresAt });
   });
@@ -81,25 +110,26 @@ export function registerOrders(router, { db, transaction, catalog, getProduct, s
     const key = digest(token);
     let order;
     transaction(() => {
-      order = db.prepare('SELECT id,status FROM orders WHERE token=?').get(key);
+      order = findOrder.get(key);
       // A late image decode must fail the quote check in the submission transaction.
       if (!order) db.prepare('DELETE FROM quotes WHERE token=?').run(key);
     });
-    res.json(order || { status: 'cancelled' });
+    res.json(order ? orderIdentity(order) : { status: 'cancelled' });
   });
 
   router.post('/store/orders', limit(30), json({ limit: '7mb' }), async (req, res) => {
-    const { token, total, image, cart, code, regionId } = req.body || {};
+    const { token, total, image, cart, code, regionId, paymentMethod: methodId } = req.body || {};
     const buyer = readBuyer(req.body?.buyer);
     if (!buyer || typeof image !== 'string') return invalid(res);
     if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return conflict(res);
     const key = digest(token);
-    const fingerprint = digest({ cart, regionId, code, total, buyer, image });
-    const existing = () => db.prepare('SELECT id,status,fingerprint FROM orders WHERE token=?').get(key);
+    const fingerprint = digest({ cart, regionId, code, total, buyer, image, paymentMethod: methodId });
     const reply = row => row?.fingerprint === fingerprint
-      ? res.json({ id: row.id, status: row.status }) : conflict(res);
-    const previous = existing();
+      ? res.json(orderIdentity(row)) : conflict(res);
+    const previous = findOrder.get(key);
     if (previous) return reply(previous);
+    const paymentMethod = paymentMethods.find(method => method.id === methodId);
+    if (!paymentMethod) return invalid(res, 'invalid_payment_method');
     const quote = () => db.prepare('SELECT terms FROM quotes WHERE token=? AND expiry>?').get(key, Date.now());
     if (!quote()) return conflict(res);
     let receipt;
@@ -112,11 +142,11 @@ export function registerOrders(router, { db, transaction, catalog, getProduct, s
     // A concurrent submission or catalog update may have finished during image decoding.
     let result;
     transaction(() => {
-      result = existing();
+      result = findOrder.get(key);
       if (result) return;
       const terms = calculate(req.body, catalog(true));
       if (terms.error || !terms.region || !terms.instructions || terms.total <= 0
-          || total !== terms.total || quote()?.terms !== digest(terms)) return;
+          || total !== terms.total || quote()?.terms !== quoteFingerprint(terms)) return;
       const reservations = [];
       for (const { slug, size, quantity } of terms.items) {
         const product = getProduct(slug);
@@ -125,20 +155,25 @@ export function registerOrders(router, { db, transaction, catalog, getProduct, s
         saveProduct(product);
         reservations.push({ slug, size, quantity });
       }
-      const snapshot = JSON.stringify({ ...terms, buyer, reservations, createdAt: new Date().toISOString() });
+      const snapshot = JSON.stringify({ ...terms, paymentMethod, buyer, reservations, createdAt: new Date().toISOString() });
       result = { id: randomUUID(), status: 'pending', fingerprint };
       db.prepare('INSERT INTO orders VALUES (?,?,?,?,?,?)')
         .run(result.id, key, fingerprint, snapshot, receipt, result.status);
+      result.number = addReference.run(result.id).lastInsertRowid;
       db.prepare('DELETE FROM quotes WHERE token=?').run(key);
     });
     reply(result);
   });
 
   router.get('/admin/orders', (_req, res) => {
-    const rows = db.prepare('SELECT id,status,snapshot FROM orders ORDER BY rowid DESC').all();
-    res.json({ orders: rows.map(({ id, status, snapshot }) => {
-      const { reservations, ...details } = JSON.parse(snapshot);
-      return { id, status, ...details };
+    const rows = db.prepare(`
+      SELECT orders.id, orders.status, orders.snapshot, order_references.number
+      FROM orders JOIN order_references ON order_references.order_id = orders.id
+      ORDER BY orders.rowid DESC
+    `).all();
+    res.json({ orders: rows.map(order => {
+      const { reservations, ...details } = JSON.parse(order.snapshot);
+      return { ...orderIdentity(order), ...details };
     }) });
   });
   router.get('/admin/orders/:id/receipt', (req, res) => {

@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { categories, deliveryInformation, photo, productPath } from './catalog.js';
@@ -32,9 +33,8 @@ export function Shop() {
   const title = collection ? copy(...collection.name) : copy('Shop all', 'جميع المنتجات');
 
   return (
-    <main id="main-content" className="page-shell catalog-page">
-      <PageHeading title={title} description={collection ? copy(...collection.description) :
-        copy('Hoodies, sweatshirts and pants from LORD.', 'هوديز وسويت شيرت وبناطيل من لورد.')} />
+    <main id="main-content" className="page-shell catalog-page shop-page">
+      <PageHeading title={title} description={collection ? copy(...collection.description) : undefined} />
       <div className="catalog-toolbar">
         <nav className="collection-nav" aria-label={copy('Collections', 'الأقسام')}>
           <NavLink end to="/shop">{copy('All', 'الكل')}</NavLink>
@@ -52,9 +52,8 @@ export function Shop() {
           </select>
         </label>
       </div>
-      <p className="result-count" role="status">{resultCount(visible.length, 'products')}</p>
       {visible.length ? <div className="catalog-grid">
-        {visible.map((product) => <ProductCard key={product.slug} product={product} />)}
+        {visible.map((product) => <ProductCard key={product.slug} product={product} reorder />)}
       </div> : <EmptyState title={copy('No pieces available yet', 'لا توجد قطع متاحة حاليًا')} />}
     </main>
   );
@@ -81,15 +80,25 @@ export function Search() {
           value={query} onChange={(event) => setParams(event.target.value ? { q: event.target.value } : {}, { replace: true })} />
       </form>
       <p className="result-count" role="status">
-        {words.length ? resultCount(matches.length, 'results') : copy('Explore all pieces', 'استكشف جميع القطع')}
+        <motion.span key={words.length ? matches.length : 'all'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
+          {words.length ? resultCount(matches.length, 'results') : copy('Explore all pieces', 'استكشف جميع القطع')}
+        </motion.span>
       </p>
-      {matches.length ? (
-        <div className="catalog-grid">{matches.map((product) => <ProductCard key={product.slug} product={product} />)}</div>
-      ) : (
-        <EmptyState title={copy('No pieces found', 'لم نجد قطعًا مطابقة')} description={copy('Try a different color or style.', 'جرّب لونًا أو نوعًا آخر.')}>
-          <button className="action secondary" type="button" onClick={() => setParams({})}>{copy('Clear search', 'مسح البحث')}</button>
-        </EmptyState>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {matches.length ? (
+          <motion.div key="results" className="catalog-grid" exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
+            <AnimatePresence initial={false}>
+              {matches.map((product) => <motion.div key={product.slug} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }}><ProductCard product={product} /></motion.div>)}
+            </AnimatePresence>
+          </motion.div>
+        ) : (
+          <motion.div key="empty" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
+            <EmptyState title={copy('No pieces found', 'لم نجد قطعًا مطابقة')} description={copy('Try a different color or style.', 'جرّب لونًا أو نوعًا آخر.')}>
+              <button className="action secondary" type="button" onClick={() => setParams({})}>{copy('Clear search', 'مسح البحث')}</button>
+            </EmptyState>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }
@@ -101,8 +110,9 @@ export function Product() {
 }
 
 function ProductDetails({ product }) {
-  const { copy, money, addItem, products } = useStore();
+  const { copy, money, addItem, products, cart } = useStore();
   const [size, setSize] = useState('');
+  const [quantity, setQuantity] = useState(1);
   const [status, setStatus] = useState('');
   const [openNotes, setOpenNotes] = useState({});
   const name = copy(...product.name);
@@ -110,6 +120,10 @@ function ProductDetails({ product }) {
   const variants = products.filter((item) => item.category === product.category && item.collection === product.collection);
   const siblings = variants.filter((item) => item.slug !== product.slug);
   const inStock = product.sizes.some(option => quantityLimit(product, option) > 0);
+  const available = size
+    ? Math.max(0, quantityLimit(product, size) - (cart.find(item => item.slug === product.slug && item.size === size)?.quantity ?? 0))
+    : 99;
+  const selectedQuantity = Math.min(quantity, Math.max(1, available));
 
   return (
     <main id="main-content" className="page-shell product-page">
@@ -119,13 +133,24 @@ function ProductDetails({ product }) {
         <Link to={'/shop/' + product.category}>{copy(...collection.name)}</Link>
       </nav>
       <div className="product-layout">
-        <div className="detail-media" data-category={product.category}><img src={photo(product.image)} alt={name} fetchPriority="high" /></div>
+        <div className="detail-media" data-category={product.category}>
+          <motion.img src={photo(product.image)} alt={name} fetchPriority="high"
+            initial={{ opacity: 0.65, scale: 1.025 }}
+            animate={{ opacity: 1, scale: 1 }} />
+        </div>
         <div className="detail-content">
-          <h1>{name}</h1>
+          <motion.h1 initial={{ opacity: 0.65, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}>{name}</motion.h1>
           <p className="detail-price"><bdi>{money(product.price)}</bdi></p>
-          <p className="detail-description">{product.description || (product.category === 'hoodies' && !product.image.startsWith('/')
-            ? copy(collection.description[0], <>هودي بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، وما بوبر. يتميّز بتطريز متقن لرسمة الفارس، نُفّذت بـ <strong>75 ألف غرزة</strong> لتظهر تفاصيلها بوضوح ودقّة.</>)
-            : copy(...collection.description))}</p>
+          <p className="detail-description">{product.description || (product.category === 'hoodies'
+            ? product.collection === 'embroidered'
+              ? copy(collection.description[0], <>هودي بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، ضد الوبرة والانكماش. يتميّز بتطريز متقن لرسمة الفارس، نُفّذت بـ <strong>75 ألف غرزة</strong> لتظهر تفاصيلها بوضوح ودقّة.</>)
+              : copy('A heavyweight cotton fleece hoodie with a soft, comfortable feel, resistant to pilling and shrinkage.', 'هودي بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، ضد الوبرة والانكماش.')
+            : product.category === 'sweatshirts' && product.collection === 'embroidered'
+              ? copy('A heavyweight cotton fleece sweatshirt with a soft, comfortable feel, resistant to pilling and shrinkage. Its knight design is carefully embroidered with 75,000 stitches for clear, precise detail.', <>سويت شيرت بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، ضد الوبرة والانكماش. يتميّز بتطريز متقن لرسمة الفارس، نُفّذت بـ <strong>75 ألف غرزة</strong> لتظهر تفاصيلها بوضوح ودقّة.</>)
+              : product.category === 'sweatshirts'
+                ? copy('A heavyweight cotton fleece sweatshirt with a soft, comfortable feel, resistant to pilling and shrinkage.', 'سويت شيرت بخامة ميلتون قطن اسفنجي ثقيل، بملمس ناعم ومريح، ضد الوبرة والانكماش.')
+                : copy(...collection.description))}</p>
           <form onSubmit={(event) => {
             event.preventDefault();
             if (!size) {
@@ -133,16 +158,22 @@ function ProductDetails({ product }) {
               event.currentTarget.querySelector('input:not(:disabled)')?.focus();
               return;
             }
-            setStatus(addItem(product.slug, size) ? 'added' : 'limit');
+            if (addItem(product.slug, size, selectedQuantity)) {
+              setQuantity(1);
+              setStatus('added');
+            } else {
+              setStatus('limit');
+            }
           }}>
             <fieldset className="variant-block">
               <legend>{copy('Size', 'المقاس')}</legend>
-              <div className="size-options">
+              <div className="size-options" data-invalid={status === 'size'}>
                 {product.sizes.map((option) => (
                   <label key={option}>
                     <input type="radio" name="size" value={option} checked={option === size}
                       disabled={!quantityLimit(product, option)} onChange={() => {
                       setSize(option);
+                      setQuantity(1);
                       setStatus('');
                     }} />
                     <span>{option}</span>
@@ -150,11 +181,31 @@ function ProductDetails({ product }) {
                 ))}
               </div>
             </fieldset>
-            <button className="action full" type="submit" disabled={!inStock}>{inStock ? 'أضف إلى السلة' : 'نفدت الكمية'}</button>
+            <div className="product-quantity">
+              <span id="product-quantity-label">{copy('Quantity', 'الكمية')}</span>
+              <div className="quantity" role="group" aria-labelledby="product-quantity-label">
+                <button type="button" disabled={selectedQuantity <= 1 || !inStock}
+                  aria-label={copy('Decrease quantity', 'تقليل الكمية')}
+                  onClick={() => { setQuantity(selectedQuantity - 1); setStatus(''); }}>−</button>
+                <output aria-live="polite">{selectedQuantity}</output>
+                <button type="button" disabled={selectedQuantity >= available || !inStock}
+                  aria-label={copy('Increase quantity', 'زيادة الكمية')}
+                  onClick={() => { setQuantity(selectedQuantity + 1); setStatus(''); }}>+</button>
+              </div>
+            </div>
+            <motion.button className="action full" type="submit" disabled={!inStock}
+              whileTap={inStock ? { scale: 0.985 } : undefined}
+              transition={{ duration: 0.15 }}>{inStock ? 'أضف إلى السلة' : 'نفدت الكمية'}</motion.button>
             <p className="form-status" role="status">
-              {status === 'size' && copy('Choose a size to continue.', 'اختر المقاس للمتابعة.')}
-              {status === 'limit' && 'وصلت إلى الحد المتاح لهذا المقاس في السلة.'}
-              {status === 'added' && <>{copy('Added to your bag.', 'أضفنا القطعة إلى سلتك.')} <Link className="text-link" to="/cart">{copy('View bag', 'عرض السلة')}</Link></>}
+              {status === 'size' && <span className="form-error">{copy('Choose a size to continue.', 'اختر المقاس للمتابعة.')}</span>}
+              {status === 'limit' && <span className="form-error">وصلت إلى الحد المتاح لهذا المقاس في السلة.</span>}
+              {status === 'added' && (
+                <motion.span className="add-to-cart-feedback"
+                  initial={{ opacity: 0.6, y: 5 }} animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}>
+                  <span className="success-check" aria-hidden="true">✓</span> <span className="add-to-cart-message">{copy('Added to your bag.', 'أضفنا القطعة إلى سلتك.')}</span> <Link className="text-link" to="/cart">{copy('View bag', 'عرض السلة')}</Link>
+                </motion.span>
+              )}
             </p>
           </form>
           <div className="detail-notes">
@@ -165,7 +216,7 @@ function ProductDetails({ product }) {
               <div className="detail-note" key={key}>
                 <button type="button" aria-expanded={Boolean(openNotes[key])} aria-controls={`detail-note-${key}`}
                   onClick={() => setOpenNotes((current) => ({ ...current, [key]: !current[key] }))}>
-                  {label}<span aria-hidden="true">{openNotes[key] ? '−' : '+'}</span>
+                  {label}<span className="detail-note-icon" data-open={Boolean(openNotes[key])} aria-hidden="true">+</span>
                 </button>
                 <div id={`detail-note-${key}`} className="detail-note-panel" data-open={Boolean(openNotes[key])} inert={!openNotes[key]}>
                   <div><div className="detail-note-copy"><PolicyContent items={deliveryInformation[key]} isReturns={key === 'returns'} /></div></div>
@@ -177,7 +228,7 @@ function ProductDetails({ product }) {
       </div>
       <section className="related-products">
         <h2>{copy('More from this collection', 'المزيد من التشكيلة')}</h2>
-        <div className="catalog-grid">{siblings.map((item) => <ProductCard key={item.slug} product={item} />)}</div>
+        <div className="catalog-grid">{siblings.map((item, index) => <ProductCard key={item.slug} product={item} revealDelay={Math.min(index, 4) * 0.06} />)}</div>
       </section>
     </main>
   );

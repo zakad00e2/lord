@@ -1,8 +1,12 @@
+import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { photo, productPath } from './catalog.js';
 import { useStore } from './store.jsx';
 
 export { Wordmark } from './Wordmark.jsx';
+
+const MotionLink = motion.create(Link);
+const productCard = { preview: { y: -3 } };
 
 export function PolicyContent({ items, isReturns = false }) {
   const { copy } = useStore();
@@ -16,11 +20,16 @@ export function PolicyContent({ items, isReturns = false }) {
   </>;
 }
 
-export function ProductCard({ product }) {
+export function ProductCard({ product, revealDelay = 0, reorder = false }) {
   const { copy, money } = useStore();
   const name = copy(...product.name);
   return (
-    <Link to={productPath(product)} className="product-card">
+    <MotionLink to={productPath(product)} className="product-card"
+      layout={reorder ? 'position' : false}
+      initial={{ opacity: 0.65, y: 12 }}
+      whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.15 }}
+      variants={productCard} whileHover="preview" whileFocus="preview"
+      transition={{ duration: 0.38, delay: revealDelay, layout: { duration: 0.3, ease: 'easeOut' } }}>
       <div className="product-media" data-category={product.category}>
         <img src={photo(product.image.replace(/\.png$/, '-card-soft.webp'))} alt={name} loading="lazy" />
       </div>
@@ -28,17 +37,18 @@ export function ProductCard({ product }) {
         <h3 className="product-name">{name}</h3>
         <p className="product-price"><bdi>{money(product.price)}</bdi></p>
       </div>
-    </Link>
+    </MotionLink>
   );
 }
 
 export function PageHeading({ title, description, children }) {
   return (
     <header className="page-heading">
-      <div>
+      <motion.div key={title} initial={{ opacity: 0.65, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
-      </div>
+      </motion.div>
       {children}
     </header>
   );

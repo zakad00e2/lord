@@ -1,56 +1,42 @@
+import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
 import { useStore } from './store.jsx';
 import { ProductCard } from './ui.jsx';
-
 
 export function Home() {
   const { t, products } = useStore();
   const featured = products.slice(0, 8);
-  const home = useRef(null);
-
-  useEffect(() => {
-    const sections = home.current.querySelectorAll('.reveal-section');
-    if (!('IntersectionObserver' in window)) {
-      sections.forEach((section) => section.classList.add('in-view'));
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      for (const { isIntersecting, target } of entries) {
-        if (isIntersecting) {
-          target.classList.add('in-view');
-          observer.unobserve(target);
-        }
-      }
-    }, { threshold: 0.14 });
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
 
   return (
-    <main id="main-content" ref={home}>
-
+    <main id="main-content">
       <CampaignHero />
 
       <section className="brand-intro" aria-label="طابع لورد">
-        <img className="brand-intro-ornament" src="/assets/golden-sun.png" alt="" />
-        <p>
+        <motion.img className="brand-intro-ornament" src="/assets/golden-sun.png" alt=""
+          initial={{ opacity: 0.5, rotate: -14, scale: 0.9 }}
+          whileInView={{ opacity: 1, rotate: 0, scale: 1 }} viewport={{ once: true }}
+          transition={{ duration: 0.55 }} />
+        <motion.p initial={{ opacity: 0.6, y: 14 }}
+          whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.45 }}>
           في عالمٍ يتسابق فيه الجميع على التشابه، اخترنا أن نصنع لأنفسنا
           <br className="brand-intro-break" />
           {' '}طابعًـــا لا يُشبــه أحـــدًا.
-        </p>
+        </motion.p>
       </section>
 
       <section id="skims" className="skims-section" aria-label={t('skimsHeading')}>
         <h2 className="skims-heading">{t("skimsHeading")}</h2>
 
-        <div className="skims-row reveal-section">
-          {featured.map((product, index) => <ProductCard key={`${product.slug}-${index}`} product={product} />)}
+        <div className="skims-row">
+          {featured.map((product, index) => (
+            <ProductCard key={product.slug} product={product} revealDelay={(index % 4) * 0.045} />
+          ))}
         </div>
 
         <div className="skims-intro">
-          <Link to="/shop" className="cta-link skims-shop-all">
-            <span>{t("shopAll")}</span><span className="skims-count">({products.length})</span>
+          <Link to="/shop" className="skims-shop-all">
+            جميع المنتجات
           </Link>
         </div>
       </section>
@@ -67,12 +53,18 @@ function CampaignHero() {
       <div className="hero-media">
         <picture>
           <source media="(min-width: 761px)" srcSet="/assets/lord-hero-wide.webp" />
-          <img src="/assets/lord-hero-4k.webp" alt={copy('Model wearing an embroidered sweatshirt in a garden', 'عارض يرتدي سويت شيرت مطرزًا في حديقة')} fetchPriority="high" />
+          <motion.img src="/assets/lord-hero-4k.webp" alt={copy('Model wearing an embroidered sweatshirt in a garden', 'عارض يرتدي سويت شيرت مطرزًا في حديقة')} fetchPriority="high"
+            initial={{ scale: 1.045 }} animate={{ scale: 1 }}
+            transition={{ duration: 0.85 }} />
         </picture>
       </div>
       <div className="hero-scrim" aria-hidden="true" />
       <div className="hero-overlay">
-        <div className="hero-cta-wrap"><Link to="/shop" className="cta-link hero-cta">{t('shopNow')}</Link></div>
+        <motion.div className="hero-cta-wrap"
+          initial={{ opacity: 0.5, y: 12 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.12 }}>
+          <Link to="/shop" className="cta-link hero-cta">{t('shopNow')}</Link>
+        </motion.div>
       </div>
     </section>
   );

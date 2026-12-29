@@ -164,9 +164,9 @@ export function Review({ item, save }) {
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
   return <div className="review">
-    <div><bdi>{id}</bdi><p>{dateText(item.createdAt)} · {statuses[status]}</p></div>
-    <div><h3>{buyer.name}</h3><p><bdi>{buyer.phone}</bdi> <bdi>{buyer.email}</bdi></p>
-      <p>{buyer.address}، {buyer.city}، {buyer.country} · {item.region.name}</p></div>
+    <div><bdi>{item.reference ?? id}</bdi><p>{dateText(item.createdAt)} · {statuses[status]}</p></div>
+    <div><h3>{buyer.name}</h3><p><bdi>{buyer.phone}</bdi>{buyer.email && <> · <bdi>{buyer.email}</bdi></>}</p>
+      <p>{[buyer.address, buyer.city, buyer.country].filter(Boolean).join('، ')} · {item.region.name}</p></div>
     <div>{item.items.map(p => <div className="line" key={p.slug + p.size}>
       <img src={photo(p.image)} alt="" />
       <span>{p.name[1]} · {p.color[1]} <bdi>{p.size} × {p.quantity}</bdi></span>
@@ -178,6 +178,7 @@ export function Review({ item, save }) {
       <div><dt>التوصيل</dt><dd><bdi>{money(item.shipping)}</bdi></dd></div>
       <div><dt>الإجمالي</dt><dd><bdi>{money(item.total)}</bdi></dd></div>
     </dl>
+    {item.paymentMethod && <p>طريقة الدفع · {item.paymentMethod.label} · <bdi dir="ltr">{item.paymentMethod.number}</bdi></p>}
     <details><summary>تعليمات التحويل عند الطلب</summary><p className="transfer-copy">{item.instructions}</p></details>
     <div><h3>إشعار التحويل</h3>
       {failed ? <p role="alert">تعذّر تحميل الإشعار. أعد فتح الطلب أو سجّل الدخول مجددًا.</p>
