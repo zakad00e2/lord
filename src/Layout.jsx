@@ -210,7 +210,10 @@ function Footer() {
             <Wordmark className="footer-brand-wordmark" />
           </Link>
           <p className="footer-brand-description">
-            {copy('LORD creates clothing with a distinctive character, made for everyday presence.', 'لورد تصنع ملابس بطابع مميز، لحضور يرافقك كل يوم.')}
+            {copy(
+              'At LORD, we design everyday clothing with attention to a comfortable fit and how the fabric feels. Our collection includes hoodies and sweatshirts with signature LORD embroidery, alongside simple pieces that are easy to style. Pick what suits your day and wear it your way.',
+              'في لورد، نصمّم ملابس يومية نهتم فيها براحة القَصّة وملمس القماش. تجد في تشكيلتنا هوديز وسويت شيرتات بتطريزات تحمل طابع لورد، إلى جانب قطع سادة يسهل تنسيقها. اختر منها ما يناسب يومك وارتده بطريقتك.',
+            )}
           </p>
         </div>
         <div className="footer-columns">
