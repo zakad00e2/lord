@@ -383,9 +383,31 @@ img {
 }
 
 .hero-cta {
+  --hero-cta-fill: 0;
+  --hero-cta-fill-duration: 300ms;
+  isolation: isolate;
   border: 1px solid var(--ink-white);
   padding: 15px 20px;
-  transition: background-color 200ms ease, color 200ms ease;
+  transition: color var(--hero-cta-fill-duration) ease var(--hero-cta-fill-duration);
+}
+
+.hero-cta::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: calc(3px + (100% - 3px) * var(--hero-cta-fill));
+  background: var(--ink-white);
+  transform: scaleX(var(--hero-cta-fill));
+  transform-origin: left center;
+  transition:
+    block-size var(--hero-cta-fill-duration) ease calc(var(--hero-cta-fill) * var(--hero-cta-fill-duration)),
+    transform var(--hero-cta-fill-duration) ease calc((1 - var(--hero-cta-fill)) * var(--hero-cta-fill-duration));
+}
+
+.hero-cta:dir(rtl)::before {
+  transform-origin: right center;
 }
 
 .hero-cta::after {
@@ -393,14 +415,14 @@ img {
 }
 
 .hero-cta:focus-visible {
-  background-color: var(--ink-white);
+  --hero-cta-fill: 1;
   color: var(--ink-black);
   outline-color: var(--ink-white);
 }
 
 @media (hover: hover) {
   .hero-cta:hover {
-    background-color: var(--ink-white);
+    --hero-cta-fill: 1;
     color: var(--ink-black);
   }
 }

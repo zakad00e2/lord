@@ -2,7 +2,7 @@ import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { campaignImages } from './campaign-images.js';
 import { useStore } from './store.jsx';
-import { ProductCard } from './ui.jsx';
+import { MotionLink, ProductCard } from './ui.jsx';
 
 export function Home() {
   const { t, products } = useStore();
@@ -65,7 +65,11 @@ function CampaignHero() {
         <motion.div className="hero-cta-wrap"
           initial={{ opacity: 0.5, y: 12 }} animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.12 }}>
-          <Link to="/shop" className="cta-link hero-cta">{t('shopNow')}</Link>
+          <MotionLink to="/shop" className="cta-link hero-cta"
+            whileTap={{ scale: 0.97 }}
+            transition={{ scale: { type: 'spring', stiffness: 550, damping: 30 } }}>
+            {t('shopNow')}
+          </MotionLink>
         </motion.div>
       </div>
     </section>

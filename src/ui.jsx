@@ -5,7 +5,7 @@ import { useStore } from './store.jsx';
 
 export { Wordmark } from './Wordmark.jsx';
 
-const MotionLink = motion.create(Link);
+export const MotionLink = motion.create(Link);
 const productCard = { preview: { y: -3 } };
 
 export function PolicyContent({ items, isReturns = false }) {
