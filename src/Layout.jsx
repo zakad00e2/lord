@@ -210,7 +210,10 @@ function Footer() {
             <Wordmark className="footer-brand-wordmark" />
           </Link>
           <p className="footer-brand-description">
-            {copy('Comfortable fabric and distinct details.', 'خامة مريحة وتفاصيل واضحة.')}
+            {copy(
+              'A brand from Gaza that pairs original ideas with precise details, with a special focus on fabrics and the art of embroidery.',
+              'براند غزّاوي يجمع بين أصالة الفكرة ودقة التفاصيل، مع اهتمام خاص بالخامات وفنّ التطريز.',
+            )}
           </p>
         </div>
         <div className="footer-columns">
