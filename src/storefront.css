@@ -62,6 +62,7 @@ html[lang="ar"] :is(.announcement-bar, .hero-kicker) {
 @media (max-width: 760px) {
   .brand-intro-ornament { width: min(52px, 16vw); }
   .brand-intro-break { display: none; }
+  .skims-heading { font-size: 26px; line-height: 32px; }
 }
 .site-nav[data-home="true"][data-scrolled="false"][data-menu-open="false"]:not(:has(.mobile-menu[data-open="true"])) {
   background-color: transparent;
