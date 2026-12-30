@@ -894,7 +894,7 @@ img {
   line-height: 23px;
   font-weight: 400;
   color: var(--ink-white);
-  padding-bottom: 12px;
+  padding-bottom: 5px;
   border-bottom: 1px solid #444;
   margin-bottom: 16px;
 }
@@ -1099,10 +1099,6 @@ img {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
-  }
-
-  .footer-col-title {
-    padding-bottom: 12px;
   }
 
   .footer-bottom {

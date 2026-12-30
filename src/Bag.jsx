@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, Copy, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorText, pendingKey, quantityLimit, rememberSubmission, forgetSubmission } from './commerce-client.js';
@@ -323,13 +323,62 @@ function OrderReference({ reference }) {
   }
 
   return <div className="order-reference">
-    <label htmlFor="order-reference">رقم الطلب</label>
     <div className="order-reference-controls">
-      <input ref={field} id="order-reference" readOnly dir="ltr" size={Math.max(5, reference.length)} value={reference} />
-      <button type="button" className="copy-reference" onClick={copyReference}><span aria-hidden="true" key={copied ? 'copied' : 'copy'} className="copy-reference-icon">{copied ? <Check size={15} /> : <Copy size={15} />}</span>{copied ? 'تم النسخ' : 'نسخ الرقم'}</button>
+      <label className="order-reference-label" htmlFor="order-reference">
+        رقم الطلب
+        <input ref={field} id="order-reference" readOnly dir="ltr" value={reference} />
+      </label>
+      <button type="button" className="copy-reference" onClick={copyReference}>
+        <span aria-hidden="true" key={copied ? 'copied' : 'copy'} className="copy-reference-icon">{copied ? <Check size={16} /> : <Copy size={16} />}</span>
+        {copied ? 'تم النسخ' : 'نسخ الرقم'}
+      </button>
     </div>
-    <p role="status">{message}</p>
+    <p className="order-reference-message" data-copied={copied} role="status">{message}</p>
   </div>;
+}
+
+const orderStatuses = {
+  pending: {
+    title: 'طلبك قيد المراجعة',
+    description: 'استلمنا طلبك وإشعار التحويل. سنراجع الحوالة قبل تأكيد الطلب.',
+    Icon: Clock3,
+  },
+  confirmed: {
+    title: 'تم تأكيد الدفع',
+    description: 'تم التحقق من حوالتك وتأكيد طلبك. احتفظ برقم الطلب للرجوع إليه.',
+    Icon: Check,
+  },
+  rejected: {
+    title: 'رُفض إشعار التحويل',
+    description: 'استخدم رقم الطلب عند التواصل معنا للاستفسار عن الحوالة.',
+    Icon: X,
+  },
+};
+
+function OrderResult({ order }) {
+  const heading = useRef(null);
+  const { title, description, Icon } = orderStatuses[order.status];
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+
+  return <main id="main-content" className="page-shell order-result-page">
+    <motion.section className="order-result" data-status={order.status} aria-labelledby="order-result-title"
+      initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <header className="order-result-heading">
+        <span className="order-result-icon"><Icon size={26} strokeWidth={1.7} aria-hidden="true" /></span>
+        <h1 id="order-result-title" ref={heading} tabIndex={-1}>{title}</h1>
+        <p>{description}</p>
+      </header>
+      <OrderReference reference={order.reference ?? order.id} />
+      <Link to="/shop" className="action order-result-action">
+        العودة إلى المتجر
+        <ArrowLeft size={18} strokeWidth={1.7} aria-hidden="true" />
+      </Link>
+    </motion.section>
+  </main>;
 }
 
 export function Checkout() {
@@ -359,15 +408,14 @@ export function Checkout() {
   if (recovering) return <main id="main-content" className="page-shell checkout-page" role="status">
     {failed ? <>تعذّر التحقق من الطلب السابق. لا تحوّل مرة أخرى. <button className="text-link" onClick={() => location.reload()}>إعادة المحاولة</button></> : 'جارٍ التحقق من الطلب السابق…'}
   </main>;
+  if (placed) return <OrderResult order={placed} />;
+
   return <main id="main-content" className="page-shell checkout-page">
     <div className="checkout-heading">
       <PageHeading title="إتمام الطلب" />
-      {!placed && started && <Link to="/cart" className="text-link">العودة إلى السلة</Link>}
+      {started && <Link to="/cart" className="text-link">العودة إلى السلة</Link>}
     </div>
-    {placed ? <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}><EmptyState title={{ pending:'طلبك قيد المراجعة', confirmed:'تم تأكيد الدفع', rejected:'رُفض إشعار التحويل' }[placed.status]}>
-      <OrderReference reference={placed.reference ?? placed.id} />
-      <Link to="/shop" className="action">العودة للمتجر</Link>
-    </EmptyState></motion.div> : started ? <OrderSummary checkout recovered={!!pending} onSaved={result => { setPlaced(result); clearCart(); }} /> : <EmptyBag />}
+    {started ? <OrderSummary checkout recovered={!!pending} onSaved={result => { setPlaced(result); clearCart(); }} /> : <EmptyBag />}
   </main>;
 }
 
